@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صندوق الوارد - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage();
+        if (user) renderInbox();
+
+        let currentPage = 1;
+        let filters = { date: '', formName: '', search: '' };
+
+        function isRecipient(r) {
+            if (!r || user == null) return false;
+            const recId = r.recipientId ?? r.targetId;
+            return recId == user.id || String(recId) === String(user.id);
+        }
+
+        function renderInbox() {
+            const mc = document.getElementById('main-content');
+            let items = getFilteredItems();
+
+            mc.innerHTML = `
+                <h2 class="page-title">صندوق الوارد</h2>
+
+                <!-- Filters -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <select class="form-select" id="filterDate" onchange="filters.date=this.value;currentPage=1;renderInbox()">
+                            <option value="">جميع التواريخ</option>
+                            ${getDateOptions().map(d => `<option value="${d}" ${filters.date===d?'selected':''}>${d}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="filterForm" onchange="filters.formName=this.value;currentPage=1;renderInbox()">
+                            <option value="">جميع النماذج</option>
+                            ${getFormNameOptions().map(n => `<option value="${n}" ${filters.formName===n?'selected':''}>${n}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" placeholder="بحث بالاسم أو القسم..." value="${filters.search}" oninput="filters.search=this.value;currentPage=1;renderInbox()">
+                    </div>
+                    <div class="col-md-2">
+                        ${(filters.date || filters.formName || filters.search) ? `<button class="btn btn-outline-secondary btn-block" onclick="filters={date:'',formName:'',search:''};currentPage=1;renderInbox()"><i class="bi bi-x-circle"></i> مسح الفلاتر</button>` : ''}
+                    </div>
+                </div>
+
+                ${items.length === 0 ? `
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <h5>لا توجد عناصر في الوارد</h5>
+                        <p>ستظهر هنا النماذج المرسلة إليك</p>
+                    </div>
+                ` : renderGroupedItems(items)}
+            `;
+        }
+
+        function getFilteredItems() {
+            const raw = DataManager.getReceivedForms();
+            let items = raw.filter(isRecipient);
+
+            // Role-based filtering
+            if (user.role === 'Staff') {
+                items = items.filter(r => r.category === 'fill_request');
+            } else if (user.role === 'Admin') {
+                // مدير النظام يرى طلبات الاعتماد الموجودة في النظام
+                const myItems = items;
+                const adminApprovals = raw.filter(r => r.category === 'approval_request');
+                items = [...myItems.filter(r => r.category !== 'approval_request'), ...adminApprovals];
+            } else if (user.role === 'Manager' || user.role === 'UnitManager') {
+                // مدير الوحدة: عرض طلبات الاعتماد المرسلة لأي مدير في نفس القسم
+                const deptManagers = DataManager.getUsers().filter(u =>
+                    (u.role === 'Manager' || u.role === 'UnitManager') &&
+                    (u.departmentId == user.departmentId || u.departmentName === user.departmentName)
+                );
+                const deptManagerIds = deptManagers.map(m => m.id);
+                const myDirect = items.filter(r => r.category !== 'approval_request');
+                const myApprovals = items.filter(r => r.category === 'approval_request');
+                const deptApprovals = raw.filter(r =>
+                    r.category === 'approval_request' &&
+                    deptManagerIds.some(id => r.recipientId == id || String(r.recipientId) === String(id))
+                );
+                const mergedApprovals = [...myApprovals];
+                deptApprovals.forEach(a => { if (!mergedApprovals.find(x => x.id === a.id)) mergedApprovals.push(a); });
+                items = [...myDirect, ...mergedApprovals];
+            }
+
+            if (filters.date) items = items.filter(r => r.sentDate && r.sentDate.startsWith(filters.date));
+            if (filters.formName) items = items.filter(r => r.formName === filters.formName);
+            if (filters.search) {
+                const s = filters.search.toLowerCase();
+                items = items.filter(r => (r.senderName||'').includes(s) || (r.senderDepartment||'').includes(s));
+            }
+            return items;
+        }
+
+        function getDateOptions() {
+            const raw = DataManager.getReceivedForms();
+            let items = raw.filter(isRecipient);
+            if (user.role === 'Admin') {
+                items = [...items, ...raw.filter(r => r.category === 'approval_request')];
+            } else if (user.role === 'Manager' || user.role === 'UnitManager') {
+                const deptManagers = DataManager.getUsers().filter(u =>
+                    (u.role === 'Manager' || u.role === 'UnitManager') &&
+                    (u.departmentId == user.departmentId || u.departmentName === user.departmentName)
+                );
+                const deptManagerIds = deptManagers.map(m => m.id);
+                const deptApprovals = raw.filter(r =>
+                    r.category === 'approval_request' &&
+                    deptManagerIds.some(id => r.recipientId == id || String(r.recipientId) === String(id))
+                );
+                deptApprovals.forEach(a => { if (!items.find(x => x.id === a.id)) items.push(a); });
+            }
+            const dates = [...new Set(items.map(r => r.sentDate ? r.sentDate.substring(0, 10) : '').filter(Boolean))];
+            return dates.sort().reverse();
+        }
+
+        function getFormNameOptions() {
+            const raw = DataManager.getReceivedForms();
+            let items = raw.filter(isRecipient);
+            if (user.role === 'Admin') {
+                items = [...items, ...raw.filter(r => r.category === 'approval_request')];
+            } else if (user.role === 'Manager' || user.role === 'UnitManager') {
+                const deptManagers = DataManager.getUsers().filter(u =>
+                    (u.role === 'Manager' || u.role === 'UnitManager') &&
+                    (u.departmentId == user.departmentId || u.departmentName === user.departmentName)
+                );
+                const deptManagerIds = deptManagers.map(m => m.id);
+                const deptApprovals = raw.filter(r =>
+                    r.category === 'approval_request' &&
+                    deptManagerIds.some(id => r.recipientId == id || String(r.recipientId) === String(id))
+                );
+                deptApprovals.forEach(a => { if (!items.find(x => x.id === a.id)) items.push(a); });
+            }
+            return [...new Set(items.map(r => r.formName).filter(Boolean))];
+        }
+
+        function renderGroupedItems(items) {
+            const groups = {};
+            items.forEach(item => {
+                const key = item.formId || item.formName || 'unknown';
+                if (!groups[key]) groups[key] = { name: item.formName, icon: item.formIcon || 'document', items: [], formId: item.formId };
+                groups[key].items.push(item);
+            });
+
+            let html = '';
+            Object.values(groups).forEach(group => {
+                const statusCounts = {};
+                group.items.forEach(i => { statusCounts[i.status] = (statusCounts[i.status] || 0) + 1; });
+                const depts = [...new Set(group.items.map(i => i.senderDepartment).filter(Boolean))];
+                const repliedCount = group.items.filter(i => i.status === 'تم الرد').length;
+                const formStatus = group.items[0] ? Utils.getFormStatus(group.items[0]) : 'قائم';
+
+                html += `
+                <div class="inbox-group mb-3">
+                    <div class="inbox-group-header" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="icon-circle bg-primary">${Utils.getFormIcon(group.icon, 20)}</div>
+                            <div>
+                                <div style="font-weight:700;">${Utils.escapeHtml(group.name)}</div>
+                                <div style="font-size:12px;color:var(--text-muted);">
+                                    ${Utils.getStatusBadge(formStatus)}
+                                    <span class="badge bg-secondary-subtle text-secondary">${repliedCount} رد</span>
+                                    <span class="badge bg-secondary-subtle text-secondary">${depts.length} قسم</span>
+                                </div>
+                            </div>
+                        </div>
+                        <i class="bi bi-chevron-down chevron-icon"></i>
+                    </div>
+                    <div class="inbox-group-body">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>ت</th><th>اسم الموظف</th><th>الوحدة التنظيمية</th>
+                                    <th>التاريخ والوقت</th><th>حالة الرد</th><th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${group.items.map((item, idx) => `
+                                    <tr>
+                                        <td>${idx + 1}</td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                ${Utils.getAvatar(item.senderName)}
+                                                <div>
+                                                    <div style="font-weight:600;font-size:13px;">${Utils.escapeHtml(item.senderName)}</div>
+                                                    <span class="badge bg-secondary-subtle text-secondary" style="font-size:10px;">${item.category === 'fill_request' ? 'طلب تعبئة' : item.category === 'reply' ? 'رد' : item.category === 'approval_request' ? 'طلب اعتماد' : ''}</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td style="font-size:13px;">${Utils.escapeHtml(item.senderDepartment || '-')}</td>
+                                        <td style="font-size:13px;">${Utils.formatDateTime(item.sentDate || item.replyDate)}</td>
+                                        <td>${Utils.getStatusBadge(item.status)}</td>
+                                        <td>${renderActions(item)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`;
+            });
+            return html;
+        }
+
+        function renderActions(item) {
+            if (item.status === 'طلب تعبئة') {
+                return `<button class="btn btn-primary btn-sm" onclick="window.location.href=(typeof getBasePath==='function'?getBasePath():'pages/')+'form-fill.html?receivedId=${item.id}'"><i class="bi bi-pencil-square"></i> تعبئة النموذج</button>`;
+            }
+            if (item.status === 'تم الرد') {
+                return `<button class="btn btn-outline-primary btn-sm" onclick="viewReply('${item.id}')"><i class="bi bi-eye"></i> عرض الرد</button>`;
+            }
+            if (item.status === 'طلب اعتماد' && (user.role === 'Manager' || user.role === 'UnitManager' || user.role === 'Admin')) {
+                return `
+                    <div class="d-flex gap-1 flex-wrap">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="viewApprovalRequest('${item.id}')" title="عرض الطلب"><i class="bi bi-eye"></i></button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="downloadApprovalPDF('${item.id}')" title="تحميل PDF"><i class="bi bi-file-earmark-pdf"></i></button>
+                        <button class="btn btn-success btn-sm" onclick="approveForm('${item.id}')"><i class="bi bi-check-lg"></i> اعتماد ونشر</button>
+                    </div>`;
+            }
+            return '-';
+        }
+
+        function viewReply(receivedId) {
+            const item = DataManager.getReceivedForms().find(r => r.id == receivedId);
+            if (!item) return;
+
+            let answersHtml = '';
+            if (item.answers && item.answers.length > 0) {
+                answersHtml = item.answers.map((a, i) => `
+                    <div class="answer-pair">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="q-num">${i + 1}</span>
+                            <span class="q-label">${Utils.escapeHtml(a.question)}</span>
+                        </div>
+                        <div class="a-value">${Utils.escapeHtml(a.answer || '-')}</div>
+                    </div>
+                `).join('');
+            } else {
+                answersHtml = '<p class="text-muted">لا توجد إجابات</p>';
+            }
+
+            ModalHelper.show({
+                title: `<div class="d-flex align-items-center gap-2">${Utils.getFormIcon(item.formIcon || 'document', 20)} ${Utils.escapeHtml(item.formName)} - ${Utils.escapeHtml(item.recipientName || item.senderName)}</div>`,
+                body: `
+                    <div class="mb-3 p-3" style="background:var(--gray-50);border-radius:8px;">
+                        <div class="d-flex align-items-center gap-3">
+                            ${Utils.getAvatar(item.recipientName || item.senderName)}
+                            <div>
+                                <div style="font-weight:700;">${Utils.escapeHtml(item.recipientName || item.senderName)}</div>
+                                <div style="font-size:13px;color:var(--text-muted);">${Utils.escapeHtml(item.senderDepartment || '')}</div>
+                                <div style="font-size:12px;color:var(--text-muted);">${Utils.formatDateTime(item.replyDate || item.sentDate)}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 style="font-weight:700;margin-bottom:16px;">الإجابات:</h6>
+                    ${answersHtml}
+                `,
+                footer: '<button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>',
+                headerBg: 'bg-primary',
+                size: 'lg'
+            });
+        }
+
+        function viewApprovalRequest(receivedId) {
+            const item = DataManager.getReceivedForms().find(r => r.id == receivedId);
+            if (!item || item.category !== 'approval_request') return;
+            const form = DataManager.getForms().find(f => f.id == item.formId);
+            let targetsHtml = '<p class="text-muted">لم يُحدد مستهدفون</p>';
+            if (form && (form.departments || form.users)) {
+                const depts = (form.departments || []).map(d => Utils.getDeptById(d)).filter(Boolean);
+                const users = (form.users || []).map(u => Utils.getUserById(u)).filter(Boolean);
+                targetsHtml = '<div class="mb-2"><strong>الأقسام:</strong> ' + (depts.length ? depts.map(d => d.name).join('، ') : '-') + '</div>';
+                targetsHtml += '<div><strong>المستخدمون:</strong> ' + (users.length ? users.map(u => u.fullName).join('، ') : '-') + '</div>';
+            }
+            ModalHelper.show({
+                title: '<i class="bi bi-file-earmark-check" style="margin-left:8px;color:var(--sa-600);"></i> طلب اعتماد نموذج',
+                body: `
+                    <div class="mb-3 p-3" style="background:var(--gray-50);border-radius:12px;">
+                        <div class="d-flex align-items-center gap-3">
+                            ${Utils.getFormIcon(item.formIcon || 'document', 32)}
+                            <div>
+                                <div style="font-weight:700;font-size:16px;">${Utils.escapeHtml(item.formName)}</div>
+                                <div style="font-size:13px;color:var(--text-muted);">مقدم من الموظف ضمن القسم</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6"><strong>المرسل:</strong><br>${Utils.escapeHtml(item.senderName)}</div>
+                        <div class="col-6"><strong>الوحدة التنظيمية:</strong><br>${Utils.escapeHtml(item.senderDepartment || '-')}</div>
+                        <div class="col-6"><strong>التاريخ:</strong><br>${Utils.formatDateTime(item.sentDate)}</div>
+                    </div>
+                    <hr>
+                    <h6 style="font-weight:700;margin-bottom:12px;">المستهدفون (عند النشر):</h6>
+                    ${targetsHtml}
+                `,
+                footer: '<button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button><button class="btn btn-outline-primary btn-sm" onclick="ModalHelper.close(\'viewApprovalModal\');downloadApprovalPDF(\'' + item.id + '\')"><i class="bi bi-file-earmark-pdf"></i> تحميل PDF</button><button class="btn btn-success" onclick="ModalHelper.close(\'viewApprovalModal\');approveForm(\'' + item.id + '\')"><i class="bi bi-check-lg"></i> اعتماد ونشر</button>',
+                id: 'viewApprovalModal',
+                headerBg: 'bg-primary',
+                size: 'lg'
+            });
+        }
+
+        function downloadApprovalPDF(receivedId) {
+            const item = DataManager.getReceivedForms().find(r => r.id == receivedId);
+            if (!item || item.category !== 'approval_request') return;
+            const form = DataManager.getForms().find(f => f.id == item.formId);
+            let targetsText = '';
+            if (form && (form.departments || form.users)) {
+                const depts = (form.departments || []).map(d => Utils.getDeptById(d)).filter(Boolean);
+                const users = (form.users || []).map(u => Utils.getUserById(u)).filter(Boolean);
+                targetsText = 'الأقسام: ' + (depts.length ? depts.map(d => d.name).join('، ') : '-') + ' | المستخدمون: ' + (users.length ? users.map(u => u.fullName).join('، ') : '-');
+            } else targetsText = 'لم يُحدد مستهدفون';
+            const printContent = `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head><meta charset="UTF-8"><title>طلب اعتماد - ${item.formName}</title>
+<style>body{font-family:'Cairo',sans-serif;padding:40px;direction:rtl;} h1{color:#14573A;} .box{background:#f9f9f9;padding:20px;border-radius:8px;margin:16px 0;} table{width:100%;border-collapse:collapse;} td,th{padding:12px;border:1px solid #ddd;text-align:right;} th{background:#14573A;color:#fff;} @media print{body{padding:20px;}}</style>
+</head>
+<body>
+<h1>طلب اعتماد نموذج</h1>
+<div class="box"><strong>النموذج:</strong> ${item.formName}</div>
+<table><tr><th>المرسل</th><th>الوحدة التنظيمية</th><th>التاريخ</th></tr>
+<tr><td>${item.senderName}</td><td>${item.senderDepartment || '-'}</td><td>${Utils.formatDateTime(item.sentDate)}</td></tr>
+</table>
+<div class="box" style="margin-top:20px;"><strong>المستهدفون عند النشر:</strong><br>${targetsText}</div>
+<p style="margin-top:30px;font-size:12px;color:#666;">نظام إدارة النماذج وسير الإجراءات - إمارة منطقة المدينة المنورة</p>
+</body>
+</html>`;
+            const w = window.open('', '_blank');
+            w.document.write(printContent);
+            w.document.close();
+            w.onload = function() { w.print(); w.onafterprint = function() { w.close(); }; };
+        }
+
+        function approveForm(receivedId) {
+            const items = DataManager.getReceivedForms();
+            const idx = items.findIndex(r => r.id == receivedId);
+            if (idx < 0) return;
+
+            const item = items[idx];
+            item.status = 'تم الاعتماد والنشر';
+            item.isRead = true;
+            items[idx] = item;
+            DataManager.setReceivedForms(items);
+
+            const form = DataManager.getForms().find(f => f.id == item.formId);
+            if (form) {
+                publishFormToTargets(form, item);
+            }
+
+            const sent = DataManager.getSentForms();
+            const sentIdx = sent.findIndex(s => s.formId == item.formId && s.senderId === item.senderId && s.status === 'pending_approval');
+            if (sentIdx >= 0) {
+                sent[sentIdx].status = 'published';
+                sent[sentIdx].formStatus = 'قائم';
+                DataManager.setSentForms(sent);
+            }
+
+            Toast.success('تم اعتماد ونشر النموذج — تم إرساله للمستهدفين في الوارد');
+            renderInbox();
+        }
+
+        function publishFormToTargets(form, originalItem) {
+            const received = DataManager.getReceivedForms();
+            const notifications = DataManager.getNotifications();
+            const allUsers = DataManager.getUsers();
+            const now = new Date().toISOString();
+
+            let targetUsers = [];
+            if (form.departments) {
+                form.departments.forEach(deptId => {
+                    allUsers.filter(u => u.departmentId === deptId && u.id !== user.id).forEach(u => targetUsers.push(u));
+                });
+            }
+            if (form.users) {
+                form.users.forEach(uid => {
+                    const u = allUsers.find(x => x.id === uid);
+                    if (u && !targetUsers.find(t => t.id === u.id)) targetUsers.push(u);
+                });
+            }
+
+            targetUsers.forEach(target => {
+                received.push({
+                    id: DataManager.generateId(),
+                    formId: form.id, formName: form.name, formIcon: form.icon,
+                    senderId: originalItem.senderId,
+                    senderName: originalItem.senderName,
+                    senderDepartment: originalItem.senderDepartment,
+                    recipientId: target.id, recipientName: target.fullName,
+                    category: 'fill_request', sentDate: now,
+                    status: 'طلب تعبئة', isRead: false, answers: []
+                });
+
+                notifications.push({
+                    id: 'n_' + DataManager.generateId(),
+                    formId: form.id, formName: form.name,
+                    senderName: originalItem.senderName,
+                    senderDepartment: originalItem.senderDepartment,
+                    recipientId: target.id,
+                    date: now.split('T')[0], time: Utils.formatTime(now),
+                    isRead: false, type: 'fill_request',
+                    message: `لديك نموذج جديد مطلوب تعبئته: ${form.name}`
+                });
+            });
+
+            DataManager.setReceivedForms(received);
+            DataManager.setNotifications(notifications);
+        }
+    </script>
+</body>
+</html>

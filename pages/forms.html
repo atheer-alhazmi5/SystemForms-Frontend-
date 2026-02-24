@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>النماذج الجاهزة - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+    <style>
+        .forms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .f-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; transition: box-shadow .2s, transform .2s; }
+        .f-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.06); transform: translateY(-2px); }
+        .f-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--sa-50); color: var(--sa-700); display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+        .f-name { font-weight: 700; font-size: 15px; color: var(--gray-800); margin-bottom: 4px; }
+        .f-cat { font-size: 12px; color: var(--gray-500); margin-bottom: 10px; }
+        .f-desc { font-size: 13px; color: var(--gray-600); line-height: 1.6; margin-bottom: 14px; flex: 1; }
+        .f-meta { display: flex; gap: 14px; font-size: 12px; color: var(--gray-500); margin-bottom: 16px; }
+        .f-meta i { margin-left: 4px; color: var(--gray-400); }
+        .f-actions { display: flex; gap: 8px; }
+        .f-btn { padding: 10px 14px; border-radius: 10px; border: none; font-family: 'Cairo',sans-serif; font-weight: 600; font-size: 13px; cursor: pointer; transition: all .2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .f-btn-primary { background: var(--sa-800); color: #fff; flex: 1; }
+        .f-btn-primary:hover { background: var(--sa-900); }
+        .f-btn-outline { background: var(--gray-100); color: var(--gray-700); width: 40px; height: 40px; padding: 0; }
+        .f-btn-outline:hover { background: var(--gray-200); }
+        .f-btn-danger { background: var(--error-50); color: var(--error-600); width: 40px; height: 40px; padding: 0; }
+        .f-btn-danger:hover { background: var(--error-100); }
+        .send-list { max-height: 300px; overflow-y: auto; }
+        .send-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; transition: background .15s; border: 1px solid transparent; margin-bottom: 4px; }
+        .send-item:hover { background: var(--gray-50); }
+        .send-item.picked { background: var(--sa-50); border-color: var(--sa-300); }
+        .send-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--sa-100); color: var(--sa-700); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+        .send-check { margin-right: auto; font-size: 16px; color: var(--sa-600); display: none; }
+        .send-item.picked .send-check { display: block; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (function(){
+        var user = initPage(['Admin', 'Manager', 'Employee']);
+        if (!user) return;
+        var isAdmin = user.role === 'Admin';
+        var picked = [];
+
+        window._forms = {};
+
+        function render() {
+            var mc = document.getElementById('main-content');
+            if (!mc) return;
+            var forms = DataManager.getReadyForms();
+            var h = '';
+
+            // Header
+            h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px;">';
+            h += '<h2 class="page-title" style="margin:0;">النماذج الجاهزة <span style="font-size:14px;color:var(--gray-500);font-weight:400;">(' + forms.length + ')</span></h2>';
+            if (isAdmin) {
+                h += '<a href="/pages/form-builder.html" class="btn btn-primary" style="border-radius:10px;"><i class="bi bi-plus-lg" style="margin-left:6px;"></i> إنشاء نموذج جديد</a>';
+            }
+            h += '</div>';
+
+            if (forms.length === 0) {
+                h += '<div style="text-align:center;padding:60px 20px;color:var(--gray-400);">';
+                h += '<i class="bi bi-file-earmark-text" style="font-size:48px;display:block;margin-bottom:12px;"></i>';
+                h += '<h5 style="font-weight:700;">لا توجد نماذج جاهزة</h5>';
+                h += '<p style="font-size:13px;">لم يتم إضافة نماذج جاهزة بعد</p></div>';
+                mc.innerHTML = h;
+                return;
+            }
+
+            // Grid
+            h += '<div class="forms-grid">';
+            for (var i = 0; i < forms.length; i++) {
+                var f = forms[i];
+                var qCount = 0;
+                var sCount = f.sections ? f.sections.length : 0;
+                if (f.sections) { for (var s = 0; s < sCount; s++) qCount += (f.sections[s].questions || []).length; }
+
+                h += '<div class="f-card">';
+                h += '<div class="f-icon">' + Utils.getFormIcon(f.icon, 24) + '</div>';
+                h += '<div class="f-name">' + esc(f.name) + '</div>';
+                h += '<div class="f-cat">' + esc(f.category || '') + '</div>';
+                h += '<div class="f-desc">' + esc(f.description) + '</div>';
+                h += '<div class="f-actions">';
+
+                if (isAdmin) {
+                    // Admin: تعديل + حذف + إرسال لمستخدم محدد
+                    h += '<button class="f-btn f-btn-primary" onclick="window._forms.send(\'' + f.id + '\')"><i class="bi bi-send"></i> إرسال</button>';
+                    h += '<button class="f-btn f-btn-outline" onclick="window._forms.edit(\'' + f.id + '\')" title="تعديل"><i class="bi bi-pencil"></i></button>';
+                    h += '<button class="f-btn f-btn-danger" onclick="window._forms.del(\'' + f.id + '\')" title="حذف"><i class="bi bi-trash"></i></button>';
+                } else {
+                    // باقي المستخدمين: إرسال فقط
+                    h += '<button class="f-btn f-btn-primary" style="flex:1;" onclick="window._forms.send(\'' + f.id + '\')"><i class="bi bi-send"></i> تعبئة وإرسال</button>';
+                }
+
+                h += '</div></div>';
+            }
+            h += '</div>';
+            mc.innerHTML = h;
+        }
+
+        function esc(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+        // ===== إرسال =====
+        window._forms.send = function(formId) {
+            var form = DataManager.getForms().find(function(f){ return f.id === formId; });
+            if (!form) return;
+            picked = [];
+
+            var allUsers = DataManager.getUsers().filter(function(u){ return u.id !== user.id; });
+            var body = '';
+            body += '<div style="margin-bottom:10px;font-size:13px;color:var(--gray-600);">اختر من تريد إرسال نموذج <strong>"' + esc(form.name) + '"</strong> إليه:</div>';
+            body += '<input type="text" class="form-control" id="srcUser" placeholder="ابحث عن مستخدم..." style="border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:10px;" oninput="window._forms.filter()">';
+            body += '<div class="send-list" id="uList">';
+            for (var i = 0; i < allUsers.length; i++) {
+                var u = allUsers[i];
+                body += '<div class="send-item" data-uid="' + u.id + '" data-name="' + esc(u.fullName) + '" onclick="window._forms.pick(' + u.id + ',this)">';
+                body += '<div class="send-avatar">' + (u.fullName ? u.fullName.charAt(0) : '?') + '</div>';
+                body += '<div><div style="font-weight:600;font-size:13px;">' + esc(u.fullName) + '</div>';
+                body += '<div style="font-size:11px;color:var(--gray-500);">' + esc(u.departmentName || u.role || '') + '</div></div>';
+                body += '<i class="bi bi-check-circle-fill send-check"></i>';
+                body += '</div>';
+            }
+            body += '</div>';
+            body += '<div id="pickCount" style="font-size:12px;color:var(--gray-500);margin-top:8px;">لم يتم اختيار أي مستخدم</div>';
+
+            ModalHelper.show({
+                id: 'sendModal',
+                title: '<i class="bi bi-send" style="margin-left:8px;color:var(--sa-600);"></i> إرسال النموذج',
+                body: body,
+                footer: '<button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-primary" onclick="window._forms.confirmSend(\'' + formId + '\')"><i class="bi bi-send" style="margin-left:6px;"></i> إرسال</button>'
+            });
+        };
+
+        window._forms.pick = function(uid, el) {
+            var idx = picked.indexOf(uid);
+            if (idx >= 0) { picked.splice(idx, 1); el.classList.remove('picked'); }
+            else { picked.push(uid); el.classList.add('picked'); }
+            var c = document.getElementById('pickCount');
+            if (c) { c.textContent = picked.length > 0 ? 'تم اختيار ' + picked.length + ' مستخدم' : 'لم يتم اختيار أي مستخدم'; c.style.color = picked.length > 0 ? 'var(--sa-700)' : 'var(--gray-500)'; }
+        };
+
+        window._forms.filter = function() {
+            var q = (document.getElementById('srcUser').value || '').toLowerCase();
+            var items = document.querySelectorAll('.send-item');
+            for (var i = 0; i < items.length; i++) {
+                var name = (items[i].getAttribute('data-name') || '').toLowerCase();
+                items[i].style.display = (!q || name.indexOf(q) >= 0) ? '' : 'none';
+            }
+        };
+
+        window._forms.confirmSend = function(formId) {
+            if (picked.length === 0) { Toast.error('يرجى اختيار مستخدم واحد على الأقل'); return; }
+            var form = DataManager.getForms().find(function(f){ return f.id === formId; });
+            if (!form) return;
+
+            var sent = DataManager.getSentForms();
+            var received = DataManager.getReceivedForms();
+            var notifs = DataManager.getNotifications();
+            var now = new Date().toISOString();
+
+            for (var i = 0; i < picked.length; i++) {
+                var tid = picked[i];
+                var sid = DataManager.generateId();
+                sent.push({ id: sid, formId: form.id, formName: form.name, senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName || '', targetId: tid, date: now, status: 'بانتظار الرد' });
+                received.push({ id: sid, formId: form.id, formName: form.name, formIcon: form.icon || 'document', senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName || '', recipientId: tid, category: 'fill_request', sentDate: now, date: now, status: 'طلب تعبئة', isRead: false });
+                notifs.unshift({ id: 'n_' + DataManager.generateId(), formId: form.id, recipientId: tid, type: 'form_received', title: 'نموذج جديد', message: 'تم إرسال نموذج "' + form.name + '"', senderName: user.fullName, senderDepartment: user.departmentName || '', date: now, isRead: false });
+            }
+
+            DataManager.setSentForms(sent);
+            DataManager.setReceivedForms(received);
+            DataManager.setNotifications(notifs);
+            ModalHelper.close('sendModal');
+            Toast.success('تم الإرسال إلى ' + picked.length + ' مستخدم بنجاح');
+            picked = [];
+        };
+
+        // ===== تعديل (Admin) =====
+        window._forms.edit = function(formId) {
+            var form = DataManager.getForms().find(function(f){ return f.id === formId; });
+            if (!form) return;
+
+            var body = '';
+            body += '<div class="mb-3"><label class="form-label" style="font-weight:600;">اسم النموذج</label>';
+            body += '<input type="text" class="form-control" id="eName" value="' + esc(form.name) + '" style="border-radius:10px;"></div>';
+            body += '<div class="mb-3"><label class="form-label" style="font-weight:600;">الوصف</label>';
+            body += '<textarea class="form-control" id="eDesc" rows="2" style="border-radius:10px;">' + esc(form.description || '') + '</textarea></div>';
+            body += '<div class="mb-3"><label class="form-label" style="font-weight:600;">التصنيف</label>';
+            body += '<select class="form-select" id="eCat" style="border-radius:10px;">';
+            var cats = ['نموذج عمل', 'طلب إداري', 'تقرير دوري'];
+            for (var c = 0; c < cats.length; c++) body += '<option' + (form.category === cats[c] ? ' selected' : '') + '>' + cats[c] + '</option>';
+            body += '</select></div>';
+
+            body += '<hr style="border-color:var(--gray-100);">';
+            body += '<p style="font-size:13px;color:var(--gray-500);"><i class="bi bi-info-circle" style="margin-left:4px;"></i> التعديلات تنعكس على جميع مستخدمين النظام فوراً</p>';
+            body += '<a href="/pages/form-builder.html?editId=' + formId + '" class="btn btn-outline-primary btn-sm" style="border-radius:8px;"><i class="bi bi-pencil-square" style="margin-left:4px;"></i> تعديل الأسئلة في منشئ النماذج</a>';
+
+            ModalHelper.show({
+                id: 'editModal',
+                title: '<i class="bi bi-pencil" style="margin-left:8px;color:var(--sa-600);"></i> تعديل النموذج',
+                body: body,
+                footer: '<button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-primary" onclick="window._forms.saveEdit(\'' + formId + '\')"><i class="bi bi-check-lg" style="margin-left:6px;"></i> حفظ</button>'
+            });
+        };
+
+        window._forms.saveEdit = function(formId) {
+            var forms = DataManager.getForms();
+            var idx = forms.findIndex(function(f){ return f.id === formId; });
+            if (idx < 0) return;
+            var n = document.getElementById('eName').value.trim();
+            var d = document.getElementById('eDesc').value.trim();
+            var c = document.getElementById('eCat').value;
+            if (n) forms[idx].name = n;
+            if (d) forms[idx].description = d;
+            forms[idx].category = c;
+            DataManager.setForms(forms);
+            ModalHelper.close('editModal');
+            Toast.success('تم حفظ التعديلات — التغييرات تظهر لجميع المستخدمين');
+            render();
+        };
+
+        // ===== حذف (Admin) =====
+        window._forms.del = async function(formId) {
+            var ok = await ModalHelper.confirm('حذف النموذج', 'هل أنت متأكد؟ سيتم حذف النموذج نهائياً لجميع المستخدمين.');
+            if (!ok) return;
+            var forms = DataManager.getForms().filter(function(f){ return f.id !== formId; });
+            DataManager.setForms(forms);
+            Toast.success('تم حذف النموذج');
+            render();
+        };
+
+        // أول تحميل
+        render();
+    })();
+    </script>
+</body>
+</html>

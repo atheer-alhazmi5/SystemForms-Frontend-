@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقييم النظام - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (function() {
+        // Init
+        DataManager.init();
+        var user = AuthService.getCurrentUser();
+        var container;
+
+        if (user) {
+            // مسجل دخول — عرض مع الليوت
+            AppLayout.render(user);
+            AppLayout.setActiveSidebar();
+            container = document.getElementById('main-content');
+        } else {
+            // زائر — عرض مستقل
+            document.getElementById('app').innerHTML = '<div id="guest-container" style="max-width:750px;margin:40px auto;padding:0 20px;font-family:Cairo,sans-serif;"></div>';
+            container = document.getElementById('guest-container');
+            user = { id: 'guest', fullName: 'زائر', departmentName: '' };
+        }
+
+        // State
+        var state = {
+            rating: 0,
+            emoji: '',
+            aspects: { ease: 0, speed: 0, support: 0 }
+        };
+
+        var starLabels = ['', 'سيئ جداً', 'سيئ', 'مقبول', 'جيد', 'ممتاز'];
+
+        // ===== Render =====
+        function render() {
+            var h = '';
+
+            // Hero
+            h += '<div style="background:linear-gradient(135deg,var(--sa-800),var(--sa-600));color:#fff;padding:32px;border-radius:16px;margin-bottom:24px;text-align:center;">';
+            h += '<i class="bi bi-star" style="font-size:28px;display:block;margin-bottom:8px;"></i>';
+            h += '<h2 style="font-weight:800;font-size:20px;margin-bottom:4px;">تقييم النظام</h2>';
+            h += '<p style="color:rgba(255,255,255,.75);font-size:13px;margin:0;">رأيك يساعدنا في تحسين الخدمة</p></div>';
+
+            h += renderRate();
+
+            // History
+            h += renderHistory();
+
+            container.innerHTML = h;
+        }
+
+        // ===== Rating =====
+        function renderRate() {
+            var h = '<div style="background:#fff;border:1px solid var(--gray-200);border-radius:14px;padding:24px;max-width:650px;margin:0 auto 20px;" id="rateBox">';
+
+            // مقياس الرضا (رسمي)
+            h += '<div style="font-weight:700;font-size:14px;margin-bottom:12px;color:var(--gray-800);"><i class="bi bi-hand-thumbs-up" style="margin-left:8px;color:var(--sa-600);"></i>تقييم الرضا عن النظام</div>';
+            h += '<div style="display:flex;justify-content:center;gap:8px;margin:14px 0;flex-wrap:wrap;">';
+            var levels = [['vlow','bi-dash-circle','منخفض جداً'],['low','bi-circle','منخفض'],['mid','bi-circle-half','متوسط'],['good','bi-check-circle','جيد'],['excellent','bi-check2-circle','ممتاز']];
+            for (var i = 0; i < levels.length; i++) {
+                var L = levels[i], sel = state.emoji === L[0];
+                h += '<button onclick="window._fb.pickEmoji(\'' + L[0] + '\')" title="' + L[2] + '" style="padding:10px 16px;border-radius:10px;border:2px solid ' + (sel ? 'var(--sa-600)' : 'var(--gray-200)') + ';background:' + (sel ? 'var(--sa-50)' : '#fff') + ';cursor:pointer;font-size:16px;display:flex;align-items:center;gap:6px;transition:all .2s;font-family:Cairo,sans-serif;"><i class="bi ' + L[1] + '" style="color:' + (sel ? 'var(--sa-600)' : 'var(--gray-400)') + ';"></i><span style="font-weight:600;color:' + (sel ? 'var(--sa-800)' : 'var(--gray-600)') + ';">' + L[2] + '</span></button>';
+            }
+            h += '</div>';
+            if (state.emoji) {
+                var lbl = levels.find(function(x){return x[0]===state.emoji;});
+                if (lbl) h += '<div style="text-align:center;font-weight:600;font-size:13px;color:var(--sa-700);margin-bottom:6px;">' + lbl[2] + '</div>';
+            }
+
+            h += '<hr style="border-color:var(--gray-100);margin:18px 0;">';
+
+            // Stars
+            h += '<div style="font-weight:700;font-size:14px;margin-bottom:10px;color:var(--gray-800);"><i class="bi bi-star" style="margin-left:8px;color:var(--gold-600);"></i>التقييم العام</div>';
+            h += '<div style="display:flex;gap:4px;direction:ltr;justify-content:center;margin:10px 0;">';
+            for (var s = 1; s <= 5; s++) {
+                var on = s <= state.rating;
+                h += '<button onclick="window._fb.setRating(' + s + ')" style="background:none;border:none;cursor:pointer;font-size:30px;color:' + (on ? 'var(--gold-500)' : 'var(--gray-300)') + ';padding:2px;"><i class="bi ' + (on ? 'bi-star-fill' : 'bi-star') + '"></i></button>';
+            }
+            h += '</div>';
+            if (state.rating) {
+                h += '<div style="text-align:center;font-weight:600;font-size:13px;color:var(--sa-700);">' + starLabels[state.rating] + '</div>';
+            }
+
+            h += '<hr style="border-color:var(--gray-100);margin:18px 0;">';
+
+            // Aspect ratings
+            h += '<div style="font-weight:700;font-size:14px;margin-bottom:10px;color:var(--gray-800);"><i class="bi bi-list-check" style="margin-left:8px;color:var(--sa-600);"></i>تقييم تفصيلي</div>';
+            var asps = [['ease','سهولة الاستخدام','bi-hand-index-thumb'],['speed','سرعة الأداء','bi-lightning-charge'],['support','الدعم والمساعدة','bi-headset']];
+            for (var a = 0; a < asps.length; a++) {
+                var asp = asps[a];
+                h += '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--gray-100);">';
+                h += '<span style="font-weight:600;font-size:13px;color:var(--gray-700);"><i class="bi ' + asp[2] + '" style="margin-left:6px;color:var(--gray-400);"></i>' + asp[1] + '</span>';
+                h += '<div style="display:flex;gap:2px;direction:ltr;">';
+                for (var j = 1; j <= 5; j++) {
+                    var filled = j <= state.aspects[asp[0]];
+                    h += '<button onclick="window._fb.setAsp(\'' + asp[0] + '\',' + j + ')" style="background:none;border:none;cursor:pointer;font-size:16px;color:' + (filled ? 'var(--gold-500)' : 'var(--gray-300)') + ';padding:1px;"><i class="bi ' + (filled ? 'bi-star-fill' : 'bi-star') + '"></i></button>';
+                }
+                h += '</div></div>';
+            }
+
+            h += '<hr style="border-color:var(--gray-100);margin:18px 0;">';
+
+            // Comment
+            h += '<div style="margin-bottom:14px;"><label style="font-weight:600;font-size:13px;display:block;margin-bottom:4px;color:var(--gray-700);">ملاحظة أو رأي إضافي</label>';
+            h += '<textarea id="rComment" class="form-control" rows="3" style="border-radius:10px;padding:11px 14px;" placeholder="شاركنا رأيك أو اقتراحاتك..."></textarea></div>';
+
+            h += '<button onclick="window._fb.sendRating()" style="width:100%;padding:13px;border-radius:12px;border:none;background:var(--sa-800);color:#fff;font-size:15px;font-weight:700;font-family:Cairo,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;"><i class="bi bi-star"></i> إرسال التقييم</button>';
+            h += '</div>';
+
+            // Success
+            h += '<div id="rateOk" style="display:none;text-align:center;padding:40px 24px;background:#fff;border:1px solid var(--gray-200);border-radius:14px;max-width:650px;margin:0 auto 20px;">';
+            h += '<div style="width:70px;height:70px;border-radius:50%;background:var(--success-100);color:var(--success-600);display:inline-flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:14px;"><i class="bi bi-heart-fill"></i></div>';
+            h += '<h4 style="font-weight:700;margin-bottom:6px;">شكراً لتقييمك!</h4>';
+            h += '<p style="color:var(--gray-500);font-size:13px;">رأيك يهمنا ويساعدنا في تحسين تجربتك.</p>';
+            h += '<button onclick="window._fb.resetRate()" style="margin-top:12px;padding:8px 24px;border-radius:10px;border:1px solid var(--sa-600);background:transparent;color:var(--sa-700);font-weight:600;font-family:Cairo,sans-serif;cursor:pointer;">تقييم مرة أخرى</button></div>';
+
+            return h;
+        }
+
+        // ===== History (التقييمات فقط) =====
+        function renderHistory() {
+            var all = JSON.parse(localStorage.getItem('app_feedbacks') || '[]');
+            var mine = all.filter(function(f){ return f.userId === user.id && f.type === 'rating'; });
+            if (mine.length === 0) return '';
+
+            mine.sort(function(a,b){ return new Date(b.date) - new Date(a.date); });
+            var h = '<div style="max-width:650px;margin:24px auto 0;">';
+            h += '<h5 style="font-weight:700;font-size:15px;margin-bottom:14px;">سجل التقييمات <span style="background:var(--sa-100);color:var(--sa-700);padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700;margin-right:6px;">' + mine.length + '</span></h5>';
+
+            for (var i = 0; i < mine.length; i++) {
+                var f = mine[i];
+                h += '<div style="background:#fff;border:1px solid var(--gray-200);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px;">';
+                h += '<div style="width:36px;height:36px;border-radius:10px;background:var(--gold-100);color:var(--gold-600);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;"><i class="bi bi-star-fill"></i></div>';
+                h += '<div style="flex:1;">';
+                h += '<div style="font-weight:700;font-size:13px;">'+escHtml(f.title)+'</div>';
+                h += '<div style="font-size:11px;color:var(--gray-500);margin-top:2px;">'+fmtDate(f.date)+'</div>';
+                if (f.description) {
+                    var d = escHtml(f.description);
+                    h += '<div style="font-size:12px;color:var(--gray-600);margin-top:4px;line-height:1.5;">'+d.substring(0,120)+(d.length>120?'...':'')+'</div>';
+                }
+                h += '</div></div>';
+            }
+            h += '</div>';
+            return h;
+        }
+
+        function escHtml(s) {
+            if (!s) return '';
+            var d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function fmtDate(d) {
+            if (!d) return '-';
+            try { return new Date(d).toLocaleDateString('ar-SA', {year:'numeric',month:'short',day:'numeric'}); }
+            catch(e) { return d; }
+        }
+
+        // ===== Actions (exposed globally) =====
+        window._fb = {
+            pickEmoji: function(v) { state.emoji = v; render(); },
+            setRating: function(v) { state.rating = v; render(); },
+            setAsp: function(k, v) { state.aspects[k] = v; render(); },
+
+            sendRating: function() {
+                if (!state.rating && !state.emoji) { alert('يرجى تحديد تقييمك أولاً'); return; }
+                var comment = document.getElementById('rComment') ? document.getElementById('rComment').value.trim() : '';
+                var arr = JSON.parse(localStorage.getItem('app_feedbacks') || '[]');
+                arr.push({
+                    id: Date.now(), userId: user.id, userName: user.fullName,
+                    department: user.departmentName || '', type: 'rating',
+                    title: 'تقييم النظام — ' + (starLabels[state.rating] || 'بدون نجوم'),
+                    description: comment, overallRating: state.rating,
+                    emojiRating: state.emoji,
+                    aspectRatings: JSON.parse(JSON.stringify(state.aspects)),
+                    date: new Date().toISOString(), status: 'جديد'
+                });
+                localStorage.setItem('app_feedbacks', JSON.stringify(arr));
+                document.getElementById('rateBox').style.display = 'none';
+                document.getElementById('rateOk').style.display = 'block';
+            },
+
+            resetRate: function() { state.rating = 0; state.emoji = ''; state.aspects = {ease:0,speed:0,support:0}; render(); }
+        };
+
+        // First render
+        render();
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دليل الاستخدام - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+    <style>
+        .guide-hero {
+            background: linear-gradient(135deg, var(--sa-800) 0%, var(--sa-600) 100%);
+            color: #fff; padding: 48px 32px; border-radius: var(--radius-lg);
+            margin-bottom: 32px; text-align: center;
+        }
+        .guide-hero h1 { font-weight: 800; margin-bottom: 8px; font-size: 28px; }
+        .guide-hero p { color: rgba(255,255,255,.8); font-size: 15px; margin: 0; }
+        .guide-section {
+            background: #fff; border: 1px solid var(--gray-200);
+            border-radius: var(--radius); margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .guide-section-header {
+            padding: 20px 24px; cursor: pointer;
+            display: flex; align-items: center; gap: 16px;
+            transition: background .15s;
+        }
+        .guide-section-header:hover { background: var(--gray-50); }
+        .guide-section-num {
+            width: 40px; height: 40px; border-radius: 50%;
+            background: var(--sa-100); color: var(--sa-800);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 16px; flex-shrink: 0;
+        }
+        .guide-section-title { font-weight: 700; font-size: 16px; flex: 1; color: var(--gray-900); }
+        .guide-section-icon { color: var(--gray-400); font-size: 18px; transition: transform .3s; }
+        .guide-section.open .guide-section-icon { transform: rotate(180deg); }
+        .guide-section-body {
+            padding: 0 24px 24px; padding-right: 80px;
+            display: none; animation: fadeIn .3s ease;
+        }
+        .guide-section.open .guide-section-body { display: block; }
+        .guide-step {
+            display: flex; align-items: flex-start; gap: 12px;
+            margin-bottom: 16px; padding: 12px 16px;
+            background: var(--gray-50); border-radius: 10px;
+        }
+        .guide-step-num {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: var(--sa-800); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+        }
+        .guide-step-text { font-size: 14px; line-height: 1.7; color: var(--gray-700); }
+        .guide-step-text strong { color: var(--gray-900); }
+        .guide-note {
+            background: var(--gold-100); border-right: 4px solid var(--gold-500);
+            padding: 14px 18px; border-radius: 8px; margin-top: 12px;
+            font-size: 13px; color: var(--gold-800);
+        }
+        .guide-roles-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px; margin-top: 12px;
+        }
+        .guide-role-card {
+            background: var(--gray-50); border-radius: 10px; padding: 16px;
+            text-align: center;
+        }
+        .guide-role-icon {
+            width: 48px; height: 48px; border-radius: 50%;
+            background: var(--sa-100); color: var(--sa-800);
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 20px; margin-bottom: 8px;
+        }
+        .guide-role-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+        .guide-role-desc { font-size: 12px; color: var(--gray-500); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage(['Admin', 'Manager', 'Employee', 'Staff']);
+        if (user) renderGuide();
+
+        function renderGuide() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `
+                <div class="guide-hero">
+                    <i class="bi bi-book" style="font-size:40px;margin-bottom:12px;display:block;"></i>
+                    <h1>دليل استخدام النظام</h1>
+                    <p>نظام إدارة النماذج وسير الإجراءات — إمارة منطقة المدينة المنورة</p>
+                </div>
+
+                <!-- نبذة عن النظام -->
+                ${guideSection(1, 'نبذة عن النظام', 'bi-info-circle', `
+                    <p style="font-size:14px;line-height:1.9;color:var(--gray-700);">
+                        نظام إدارة النماذج وسير الإجراءات هو نظام إلكتروني داخلي تابع لإمارة منطقة المدينة المنورة،
+                        يهدف إلى تسهيل عملية إنشاء النماذج الإلكترونية وتوزيعها على الأقسام والموظفين،
+                        ومتابعة تعبئتها واعتمادها بشكل رقمي كامل دون الحاجة لنماذج ورقية.
+                    </p>
+                    <div class="guide-note">
+                        <i class="bi bi-lightbulb"></i>
+                        يدعم النظام أنواع متعددة من الأسئلة (إجابة قصيرة، خيارات متعددة، تاريخ، تقييم، وغيرها)
+                        مع إمكانية تحديد المستهدفين والفترة الزمنية لكل نموذج.
+                    </div>
+                `, true)}
+
+                <!-- أدوار المستخدمين -->
+                ${guideSection(2, 'أدوار المستخدمين وصلاحياتهم', 'bi-people', `
+                    <p style="font-size:14px;color:var(--gray-700);margin-bottom:16px;">يعمل النظام بأربعة أدوار رئيسية، لكل دور صلاحيات محددة:</p>
+                    <div class="guide-roles-grid">
+                        <div class="guide-role-card">
+                            <div class="guide-role-icon"><i class="bi bi-shield-check"></i></div>
+                            <div class="guide-role-name">مدير النظام</div>
+                            <div class="guide-role-desc">إدارة كاملة: المستخدمين، النماذج الجاهزة، التصنيفات، والإعدادات</div>
+                        </div>
+                        <div class="guide-role-card">
+                            <div class="guide-role-icon"><i class="bi bi-person-badge"></i></div>
+                            <div class="guide-role-name">مدير الوحدة التنظيمية</div>
+                            <div class="guide-role-desc">لوحة القيادة، اعتماد النماذج، إنشاء وتوزيع النماذج، إدارة موظفي القسم</div>
+                        </div>
+                        <div class="guide-role-card">
+                            <div class="guide-role-icon"><i class="bi bi-person"></i></div>
+                            <div class="guide-role-name">ضابط اتصال</div>
+                            <div class="guide-role-desc">إنشاء نماذج وإرسالها للاعتماد، تعبئة النماذج الواردة، الاطلاع على النماذج الجاهزة</div>
+                        </div>
+                        <div class="guide-role-card">
+                            <div class="guide-role-icon"><i class="bi bi-person-lines-fill"></i></div>
+                            <div class="guide-role-name">موظف</div>
+                            <div class="guide-role-desc">تعبئة النماذج الواردة والاطلاع على الإشعارات</div>
+                        </div>
+                    </div>
+                `)}
+
+                <!-- تسجيل الدخول -->
+                ${guideSection(3, 'تسجيل الدخول', 'bi-box-arrow-in-right', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">افتح صفحة <strong>تسجيل الدخول</strong> الخاصة بالنظام.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text">أدخل <strong>اسم المستخدم</strong> و <strong>كلمة المرور</strong> الخاصة بك.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text">اضغط على زر <strong>"دخول"</strong>. سيتم توجيهك تلقائياً للصفحة الرئيسية حسب دورك في النظام.</div>
+                    </div>
+                `)}
+
+                <!-- إنشاء نموذج -->
+                ${guideSection(4, 'إنشاء نموذج جديد', 'bi-file-earmark-plus', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">من القائمة الجانبية اختر <strong>"البريد الصادر"</strong> ثم اضغط على <strong>"إنشاء نموذج جديد"</strong>.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text"><strong>الخطوة الأولى — الإعدادات:</strong> أدخل عنوان النموذج ووصفه، اختر التصنيف والأيقونة، وحدد الأقسام والمستخدمين المستهدفين والفترة الزمنية.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text"><strong>الخطوة الثانية — تصميم الأسئلة:</strong> أضف الأقسام والأسئلة بأنواعها المختلفة (إجابة قصيرة، خيارات متعددة، تاريخ، تقييم، وغيرها). حدد الأسئلة المطلوبة.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">4</div>
+                        <div class="guide-step-text"><strong>الخطوة الثالثة — المعاينة والنشر:</strong> راجع النموذج كاملاً ثم اضغط <strong>"نشر النموذج"</strong>.</div>
+                    </div>
+                    <div class="guide-note">
+                        <i class="bi bi-info-circle"></i>
+                        إذا كنت بدور "ضابط اتصال"، سيُرسل النموذج لمدير الوحدة التنظيمية للاعتماد قبل النشر.
+                    </div>
+                `)}
+
+                <!-- تعبئة نموذج -->
+                ${guideSection(5, 'تعبئة نموذج وارد', 'bi-pencil-square', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">من القائمة الجانبية اختر <strong>"البريد الوارد"</strong> لعرض النماذج الواردة إليك.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text">اضغط على زر <strong>"تعبئة النموذج"</strong> بجانب النموذج المطلوب.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text">أجب على جميع الأسئلة المطلوبة (<span style="color:var(--error-500);">*</span> تعني حقل مطلوب).</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">4</div>
+                        <div class="guide-step-text">اضغط <strong>"إرسال النموذج"</strong> لإرسال إجاباتك.</div>
+                    </div>
+                `)}
+
+                <!-- الإشعارات -->
+                ${guideSection(6, 'متابعة الإشعارات', 'bi-bell', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">اضغط على أيقونة <strong>الجرس</strong> في الهيدر أو اختر <strong>"الإشعارات"</strong> من القائمة الجانبية.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text">ستظهر جميع الإشعارات الواردة مع حالتها (<strong>جديد</strong> أو <strong>مقروء</strong>).</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text">يمكنك <strong>"تعيين الكل كمقروء"</strong> لتحديث حالة جميع الإشعارات دفعة واحدة.</div>
+                    </div>
+                `)}
+
+                <!-- النماذج الجاهزة -->
+                ${guideSection(7, 'استخدام النماذج الجاهزة', 'bi-collection', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">من القائمة الجانبية اختر <strong>"النماذج الجاهزة"</strong>.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text">تصفح النماذج المتاحة واضغط على <strong>"استخدام النموذج"</strong> لفتحه في منشئ النماذج.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text">سيتم تعبئة الإعدادات الأساسية تلقائياً. أضف أسئلتك ثم انشر النموذج.</div>
+                    </div>
+                `)}
+
+                <!-- إدارة المستخدمين -->
+                ${guideSection(8, 'إدارة المستخدمين (مدير النظام / مدير الوحدة)', 'bi-person-gear', `
+                    <div class="guide-step">
+                        <div class="guide-step-num">1</div>
+                        <div class="guide-step-text">من القائمة الجانبية اختر <strong>"إدارة المستخدمين"</strong>.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">2</div>
+                        <div class="guide-step-text"><strong>مدير النظام:</strong> يمكنه إضافة مستخدمين جدد من الدليل، تعديل الأدوار، وتفعيل/تعطيل الحسابات.</div>
+                    </div>
+                    <div class="guide-step">
+                        <div class="guide-step-num">3</div>
+                        <div class="guide-step-text"><strong>مدير الوحدة التنظيمية:</strong> يمكنه الاطلاع على موظفي قسمه وتفعيل/تعطيل حساباتهم.</div>
+                    </div>
+                `)}
+            `;
+
+            // Open first section by default
+            document.querySelector('.guide-section')?.classList.add('open');
+        }
+
+        function guideSection(num, title, icon, content, open = false) {
+            return `
+            <div class="guide-section ${open ? 'open' : ''}">
+                <div class="guide-section-header" onclick="this.parentElement.classList.toggle('open')">
+                    <div class="guide-section-num">${num}</div>
+                    <div class="guide-section-title"><i class="bi ${icon}" style="margin-left:8px;color:var(--sa-600);"></i>${title}</div>
+                    <i class="bi bi-chevron-down guide-section-icon"></i>
+                </div>
+                <div class="guide-section-body">${content}</div>
+            </div>`;
+        }
+    </script>
+</body>
+</html>

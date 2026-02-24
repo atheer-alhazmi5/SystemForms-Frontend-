@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الإشعارات - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage();
+        if (user) renderNotifications();
+
+        function renderNotifications() {
+            const mc = document.getElementById('main-content');
+            const isStaff = user.role === 'Staff';
+            const notifs = DataManager.getNotifications().filter(n => n.recipientId == user.id || n.userId == user.id || String(n.recipientId || n.userId) === String(user.id));
+            const unreadCount = notifs.filter(n => !n.isRead).length;
+
+            mc.innerHTML = `
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <h2 class="page-title mb-1">${isStaff ? 'طلبات التعبئة' : 'الإشعارات'}</h2>
+                        <p style="font-size:14px;color:var(--text-muted);margin:0;">
+                            ${isStaff ? 'النماذج المطلوب منك تعبئتها' : 'تنبيهات الردود على النماذج والتقارير'}
+                        </p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        ${unreadCount > 0 ? `
+                            <span class="badge bg-danger">${unreadCount} غير مقروء</span>
+                            <a href="#" onclick="event.preventDefault();markAllRead()" style="font-size:13px;font-weight:600;">تحديد الكل كمقروء</a>
+                        ` : ''}
+                    </div>
+                </div>
+
+                ${notifs.length === 0 ? `
+                    <div class="empty-state">
+                        <i class="bi bi-bell"></i>
+                        <h5>لا توجد ${isStaff ? 'طلبات' : 'إشعارات'}</h5>
+                        <p>${isStaff ? 'ستظهر هنا الطلبات المرسلة إليك' : 'ستظهر هنا إشعارات النظام'}</p>
+                    </div>
+                ` : `
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>ت</th>
+                                        <th>${isStaff ? 'النموذج المطلوب' : 'التنبيه'}</th>
+                                        <th>${isStaff ? 'من' : 'المُرسل'}</th>
+                                        <th>الوحدة التنظيمية</th>
+                                        <th>التاريخ</th>
+                                        <th>الحالة</th>
+                                        <th>الإجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${notifs.map((n, i) => {
+                                        const iconBg = n.type === 'fill_request' ? 'bg-blue-subtle' : n.type === 'form_reply' ? 'bg-gold-subtle' : 'bg-success-subtle';
+                                        const iconColor = n.type === 'fill_request' ? 'text-blue' : n.type === 'form_reply' ? 'text-gold' : 'text-success';
+                                        const iconName = n.type === 'fill_request' ? 'bi-file-earmark-plus' : n.type === 'form_reply' ? 'bi-reply-fill' : 'bi-check-circle';
+                                        let senderName = n.senderName;
+                                        let senderDepartment = n.senderDepartment;
+                                        let displayMessage = n.message || n.title || n.formName;
+                                        if (displayMessage && displayMessage.includes(' من ')) {
+                                            displayMessage = displayMessage.split(' من ')[0].trim();
+                                        }
+                                        if (!senderName && n.message && n.message.includes(' من ')) {
+                                            const m = n.message.match(/ من (.+)$/);
+                                            if (m) senderName = m[1].trim();
+                                        }
+                                        if (!senderDepartment && (n.type === 'form_received' || n.type === 'fill_request') && n.message) {
+                                            const fm = n.message.match(/نموذج "([^"]+)"/);
+                                            const formName = fm ? fm[1] : null;
+                                            if (formName) {
+                                                const rec = DataManager.getReceivedForms().find(r => (r.formName === formName || r.formId == n.formId) && (r.recipientId == user.id || r.targetId == user.id));
+                                                if (rec) { senderDepartment = rec.senderDepartment || senderDepartment; if (!senderName) senderName = rec.senderName; }
+                                            }
+                                        }
+                                        return `
+                                        <tr class="${!n.isRead ? 'table-row-unread' : ''}" onclick="markRead('${n.id}')">
+                                            <td>${i + 1}</td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="icon-circle ${iconBg}" style="width:36px;height:36px;"><i class="bi ${iconName} ${iconColor}" style="font-size:16px;"></i></div>
+                                                    <span style="font-size:13px;">${Utils.escapeHtml(displayMessage)}</span>
+                                                </div>
+                                            </td>
+                                            <td style="font-size:13px;">${Utils.escapeHtml(senderName || '-')}</td>
+                                            <td style="font-size:13px;">${Utils.escapeHtml(senderDepartment || '-')}</td>
+                                            <td style="font-size:13px;">${Utils.formatDate(n.date)} ${n.time || ''}</td>
+                                            <td>${!n.isRead ? '<span class="badge bg-primary">جديد</span>' : '<span class="text-muted">مقروء</span>'}</td>
+                                            <td>${(n.type === 'approval_request' || n.type === 'form_received' || n.type === 'fill_request') ? `<a href="${typeof getBasePath==='function'?getBasePath():'pages/'}inbox.html" class="btn btn-outline-primary btn-sm"><i class="bi bi-inbox"></i> عرض في الوارد</a>` : '-'}</td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `}
+            `;
+        }
+
+        function markRead(notifId) {
+            const notifs = DataManager.getNotifications();
+            const idx = notifs.findIndex(n => n.id === notifId);
+            if (idx >= 0 && !notifs[idx].isRead) {
+                notifs[idx].isRead = true;
+                DataManager.setNotifications(notifs);
+                renderNotifications();
+                // Update header bell
+                AppLayout.render(user);
+                renderNotifications();
+            }
+        }
+
+        function markAllRead() {
+            const notifs = DataManager.getNotifications();
+            notifs.forEach(n => { if (n.recipientId == user.id || n.userId == user.id) n.isRead = true; });
+            DataManager.setNotifications(notifs);
+            AppLayout.render(user);
+            renderNotifications();
+        }
+
+        function fillForm(formId) {
+            const received = DataManager.getReceivedForms().find(r =>
+                r.formId == formId && (r.recipientId == user.id || String(r.recipientId) === String(user.id)) && (r.status === 'طلب تعبئة' || (r.category === 'fill_request' && r.status === 'جديد'))
+            );
+            if (received) {
+                const base = typeof getBasePath === 'function' ? getBasePath() : 'pages/';
+                window.location.href = base + 'form-fill.html?receivedId=' + received.id;
+            }
+        }
+    </script>
+</body>
+</html>

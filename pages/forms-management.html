@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة النماذج الجاهزة - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage(['Admin']);
+        if (user) renderManagement();
+
+        function renderManagement() {
+            const mc = document.getElementById('main-content');
+            const forms = DataManager.getReadyForms();
+
+            mc.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="page-title mb-0">النماذج الجاهزة (${forms.length})</h2>
+                    <button class="btn btn-primary" onclick="showAddFormModal()">
+                        <i class="bi bi-plus-lg"></i> إضافة نموذج جديد
+                    </button>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>ت</th><th>اسم النموذج</th><th>النوع</th>
+                                    <th>الحالة</th><th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${forms.map((f, i) => `
+                                    <tr>
+                                        <td>${i + 1}</td>
+                                        <td style="font-weight:600;">${Utils.escapeHtml(f.name)}</td>
+                                        <td><span class="badge bg-secondary-subtle text-secondary">${Utils.escapeHtml(f.category || 'إداري')}</span></td>
+                                        <td>${Utils.getStatusBadge('نشط')}</td>
+                                        <td>
+                                            <button class="btn btn-outline-primary btn-sm me-1" onclick="editForm('${f.id}')"><i class="bi bi-pencil"></i> تعديل</button>
+                                            <button class="btn btn-danger btn-sm" onclick="deleteForm('${f.id}')"><i class="bi bi-trash"></i> حذف</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                                ${forms.length === 0 ? '<tr><td colspan="5" class="text-center text-muted py-4">لا توجد نماذج</td></tr>' : ''}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showAddFormModal() {
+            ModalHelper.show({
+                id: 'addFormModal',
+                title: 'إضافة نموذج جاهز',
+                body: `
+                    <div class="mb-3">
+                        <label class="form-label">اسم النموذج</label>
+                        <input type="text" class="form-control" id="newFormName" placeholder="أدخل اسم النموذج">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">النوع</label>
+                        <select class="form-select" id="newFormType">
+                            <option value="طلب إداري">إداري</option>
+                            <option value="تقرير دوري">مالي</option>
+                            <option value="نموذج نظام">تقني</option>
+                        </select>
+                    </div>
+                `,
+                footer: `
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button class="btn btn-primary" onclick="addNewForm()">إضافة</button>
+                `
+            });
+        }
+
+        function addNewForm() {
+            const name = document.getElementById('newFormName').value.trim();
+            const category = document.getElementById('newFormType').value;
+            if (!name) { Toast.error('اسم النموذج مطلوب'); return; }
+
+            const forms = DataManager.getForms();
+            forms.push({
+                id: 'rf_' + DataManager.generateId(),
+                name, description: name, icon: 'document',
+                type: 'ready_made', category, categoryId: 1,
+                createdBy: user.fullName,
+                createdByDepartment: user.departmentName,
+                sections: [{ id: 1, title: 'القسم الأول', questions: [] }]
+            });
+            DataManager.setForms(forms);
+            ModalHelper.close('addFormModal');
+            Toast.success('تم إضافة النموذج بنجاح');
+            renderManagement();
+        }
+
+        function editForm(formId) {
+            const form = DataManager.getForms().find(f => f.id === formId);
+            if (!form) return;
+
+            ModalHelper.show({
+                id: 'editFormModal',
+                title: 'تعديل النموذج',
+                body: `
+                    <div class="mb-3">
+                        <label class="form-label">اسم النموذج</label>
+                        <input type="text" class="form-control" id="editFormName" value="${Utils.escapeHtml(form.name)}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">الوصف</label>
+                        <textarea class="form-control" id="editFormDesc" rows="3">${Utils.escapeHtml(form.description || '')}</textarea>
+                    </div>
+                `,
+                footer: `
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button class="btn btn-primary" onclick="saveFormEdit('${formId}')">حفظ</button>
+                `
+            });
+        }
+
+        function saveFormEdit(formId) {
+            const forms = DataManager.getForms();
+            const idx = forms.findIndex(f => f.id === formId);
+            if (idx < 0) return;
+            forms[idx].name = document.getElementById('editFormName').value.trim() || forms[idx].name;
+            forms[idx].description = document.getElementById('editFormDesc').value.trim() || forms[idx].description;
+            DataManager.setForms(forms);
+            ModalHelper.close('editFormModal');
+            Toast.success('تم حفظ التعديلات');
+            renderManagement();
+        }
+
+        async function deleteForm(formId) {
+            const ok = await ModalHelper.confirm('حذف النموذج', 'هل أنت متأكد من حذف هذا النموذج؟');
+            if (!ok) return;
+            const forms = DataManager.getForms().filter(f => f.id !== formId);
+            DataManager.setForms(forms);
+            Toast.success('تم حذف النموذج');
+            renderManagement();
+        }
+    </script>
+</body>
+</html>

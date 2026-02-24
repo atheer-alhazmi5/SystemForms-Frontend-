@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>النماذج المنشأة - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage(['Admin', 'Manager', 'Employee']);
+        if (user) renderOutbox();
+
+        function renderOutbox() {
+            const mc = document.getElementById('main-content');
+            const sentForms = DataManager.getSentForms().filter(s => s.senderId == user.id || String(s.senderId) === String(user.id));
+
+            mc.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="page-title mb-0">النماذج المنشأة</h2>
+                    <button class="btn btn-primary" onclick="window.location.href='/pages/form-builder.html'">
+                        <i class="bi bi-plus-lg"></i> إنشاء نموذج جديد
+                    </button>
+                </div>
+
+                ${sentForms.length === 0 ? `
+                    <div class="empty-state">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <h5>لا توجد نماذج منشأة</h5>
+                        <p>قم بإنشاء نموذج جديد للبدء</p>
+                    </div>
+                ` : `
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>ت</th>
+                                        <th>اسم النموذج الوظيفي</th>
+                                        <th>المستهدفين</th>
+                                        <th>الفترة الزمنية</th>
+                                        <th>مدة النموذج</th>
+                                        <th>حالة الصلاحية</th>
+                                        <th>الإجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${sentForms.map((form, idx) => {
+                                        const formStatus = form.formStatus || Utils.getFormStatus(form);
+                                        const sentTo = form.sentTo || [];
+                                        const depts = sentTo.filter(t => t.type === 'department').map(t => Utils.getDeptById && Utils.getDeptById(t.id)).filter(Boolean);
+                                        const users = sentTo.filter(t => t.type === 'user').map(t => Utils.getUserById && Utils.getUserById(t.id)).filter(Boolean);
+                                        let targetNames = [];
+                                        if (depts.length) targetNames = depts.map(d => d.name);
+                                        if (users.length) targetNames = targetNames.concat(users.map(u => u.fullName));
+                                        if (targetNames.length === 0 && form.targetId) {
+                                            const u = DataManager.getUsers().find(x => x.id == form.targetId);
+                                            if (u) targetNames = [u.fullName];
+                                        }
+                                        const targetDisplay = targetNames.length > 0 ? targetNames.join('، ') : '-';
+                                        return `
+                                        <tr>
+                                            <td>${idx + 1}</td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="icon-circle bg-primary" style="width:36px;height:36px;">
+                                                        ${Utils.getFormIcon(form.formIcon || 'document', 16)}
+                                                    </div>
+                                                    <div>
+                                                        <div style="font-weight:700;font-size:14px;">${Utils.escapeHtml(form.formName)}</div>
+                                                        <div style="font-size:11px;color:var(--text-muted);">بواسطة: ${Utils.escapeHtml(form.senderName)}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td style="font-size:13px;">${Utils.escapeHtml(targetDisplay)}</td>
+                                            <td style="font-size:13px;">
+                                                ${form.startDate ? Utils.formatDate(form.startDate) + ' - ' + Utils.formatDate(form.endDate) : 'بدون مدة'}
+                                            </td>
+                                            <td style="font-size:13px;">${Utils.getDuration(form.startDate, form.endDate)}</td>
+                                            <td>${Utils.getStatusBadge(formStatus)}</td>
+                                            <td>
+                                                <button class="btn btn-outline-primary btn-sm" onclick="viewResults('${form.id}')">
+                                                    <i class="bi bi-bar-chart"></i> عرض النتائج
+                                                </button>
+                                            </td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `}
+            `;
+        }
+
+        function viewResults(sentFormId) {
+            const sentForm = DataManager.getSentForms().find(s => s.id == sentFormId);
+            if (!sentForm) return;
+
+            const replies = DataManager.getReceivedForms().filter(r =>
+                r.formId == sentForm.formId && r.status === 'تم الرد'
+            );
+
+            ModalHelper.show({
+                title: `نتائج النموذج: ${Utils.escapeHtml(sentForm.formName)} <span class="badge bg-secondary-subtle text-secondary ms-2">${replies.length} رد</span>`,
+                body: replies.length === 0 ? '<p class="text-muted text-center py-4">لا توجد ردود بعد</p>' : `
+                    <table class="table table-hover">
+                        <thead>
+                            <tr><th>ت</th><th>اسم الشخص</th><th>الوحدة التنظيمية</th><th>تاريخ الرد</th><th>الإجراءات</th></tr>
+                        </thead>
+                        <tbody>
+                            ${replies.map((r, i) => `
+                                <tr>
+                                    <td>${i + 1}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            ${Utils.getAvatar(r.recipientName)}
+                                            <span style="font-weight:600;">${Utils.escapeHtml(r.recipientName)}</span>
+                                        </div>
+                                    </td>
+                                    <td style="font-size:13px;">${Utils.escapeHtml(r.senderDepartment || '-')}</td>
+                                    <td style="font-size:13px;">${Utils.formatDateTime(r.replyDate)}</td>
+                                    <td><button class="btn btn-outline-primary btn-sm" onclick="viewReplyDetail('${r.id}')"><i class="bi bi-eye"></i> عرض</button></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `,
+                headerBg: 'bg-primary',
+                size: 'lg'
+            });
+        }
+
+        function viewReplyDetail(receivedId) {
+            const item = DataManager.getReceivedForms().find(r => r.id == receivedId);
+            if (!item) return;
+
+            let answersHtml = (item.answers || []).map((a, i) => `
+                <div class="answer-pair">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="q-num">${i + 1}</span>
+                        <span class="q-label">${Utils.escapeHtml(a.question)}</span>
+                    </div>
+                    <div class="a-value">${Utils.escapeHtml(a.answer || '-')}</div>
+                </div>
+            `).join('') || '<p class="text-muted">لا توجد إجابات</p>';
+
+            ModalHelper.show({
+                title: `${Utils.escapeHtml(item.formName)} - ${Utils.escapeHtml(item.recipientName)}`,
+                body: `
+                    <div class="mb-3 p-3" style="background:var(--gray-50);border-radius:8px;">
+                        <div class="d-flex align-items-center gap-3">
+                            ${Utils.getAvatar(item.recipientName)}
+                            <div>
+                                <div style="font-weight:700;">${Utils.escapeHtml(item.recipientName)}</div>
+                                <div style="font-size:13px;color:var(--text-muted);">${Utils.escapeHtml(item.senderDepartment || '')}</div>
+                                <div style="font-size:12px;color:var(--text-muted);">${Utils.formatDateTime(item.replyDate)}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 style="font-weight:700;margin-bottom:16px;">الإجابات:</h6>
+                    ${answersHtml}
+                `,
+                footer: '<button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>',
+                headerBg: 'bg-primary',
+                size: 'lg'
+            });
+        }
+    </script>
+</body>
+</html>

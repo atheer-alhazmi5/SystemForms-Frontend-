@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تشغيل النظام</title>
+    <style>
+        body { font-family: 'Cairo', sans-serif; text-align: center; padding: 60px 20px; background: #f5f5f5; }
+        .box { background: #fff; max-width: 500px; margin: 0 auto; padding: 40px; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+        h1 { color: #14573A; margin-bottom: 20px; }
+        .cmd { background: #1a1a1a; color: #0f0; padding: 16px; border-radius: 8px; font-family: monospace; text-align: left; margin: 20px 0; }
+        .btn { display: inline-block; margin-top: 24px; padding: 14px 28px; background: #14573A; color: #fff; text-decoration: none; border-radius: 10px; font-weight: 600; }
+        .btn:hover { background: #0d3d26; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>نظام إدارة النماذج وسير الإجراءات</h1>
+        <p>لتشغيل النظام، افتح الطرفية في مجلد المشروع ثم نفّذ:</p>
+        <div class="cmd">cd Frontend<br>python3 -m http.server 8080</div>
+        <p style="color:#666;font-size:14px;">ثم انقر الزر أدناه أو افتح الرابط يدوياً</p>
+        <a href="http://localhost:8080/pages/login.html" class="btn">فتح النظام</a>
+    </div>
+</body>
+</html>

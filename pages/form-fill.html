@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تعبئة نموذج - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body style="background:#fafafa;">
+    <div id="fill-app"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        DataManager.init();
+        const user = AuthService.requireAuth();
+        if (!user) throw new Error('Unauthorized');
+
+        const params = new URLSearchParams(window.location.search);
+        const receivedId = params.get('receivedId');
+
+        if (!receivedId) {
+            document.getElementById('fill-app').innerHTML = '<div class="text-center p-5"><h4>لم يتم تحديد نموذج</h4><a href="/pages/inbox.html" class="btn btn-primary mt-3">العودة للوارد</a></div>';
+        } else {
+            renderFillForm();
+        }
+
+        let receivedItem = null;
+        let formTemplate = null;
+
+        function renderFillForm() {
+            receivedItem = DataManager.getReceivedForms().find(r => r.id == receivedId);
+            if (!receivedItem) {
+                document.getElementById('fill-app').innerHTML = '<div class="text-center p-5"><h4>النموذج غير موجود</h4><a href="/pages/inbox.html" class="btn btn-primary mt-3">العودة للوارد</a></div>';
+                return;
+            }
+
+            formTemplate = DataManager.getForms().find(f => f.id == receivedItem.formId);
+            if (!formTemplate) {
+                document.getElementById('fill-app').innerHTML = '<div class="text-center p-5"><h4>قالب النموذج غير موجود</h4><a href="/pages/inbox.html" class="btn btn-primary mt-3">العودة للوارد</a></div>';
+                return;
+            }
+
+            const app = document.getElementById('fill-app');
+            app.innerHTML = `
+            <div style="max-width:800px;margin:40px auto;padding:0 20px;">
+                <div class="text-center mb-4">
+                    <div class="icon-circle bg-primary mb-3" style="width:64px;height:64px;margin:0 auto;">
+                        ${Utils.getFormIcon(formTemplate.icon || 'document', 28)}
+                    </div>
+                    <h3 style="color:var(--gold);font-weight:700;">${Utils.escapeHtml(formTemplate.name)}</h3>
+                    <p style="color:var(--text-muted);font-size:14px;">${Utils.escapeHtml(formTemplate.description || '')}</p>
+                </div>
+
+                <form id="fillForm">
+                    ${formTemplate.sections.map((section, si) => `
+                        <h5 style="font-weight:700;margin:24px 0 16px;color:var(--primary);">${Utils.escapeHtml(section.title)}</h5>
+                        ${section.questions.map((q, qi) => renderFillQuestion(q, si, qi)).join('')}
+                    `).join('')}
+
+                    <div class="d-flex justify-content-between mt-4 mb-5">
+                        <button type="button" class="btn btn-outline-secondary" onclick="window.location.href='/pages/inbox.html'">
+                            <i class="bi bi-x-lg"></i> إلغاء
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                            <i class="bi bi-send"></i> إرسال النموذج
+                        </button>
+                    </div>
+                </form>
+            </div>`;
+
+            // Init dropdown "أخرى" toggle
+            document.querySelectorAll('.q-dropdown').forEach(sel => {
+                sel.addEventListener('change', function() {
+                    const otherInput = document.querySelector(`.q-other-input[data-other-for="${this.dataset.qid}"]`);
+                    if (otherInput) otherInput.style.display = this.value === '__أخرى__' ? 'block' : 'none';
+                });
+            });
+
+            // Init star ratings
+            document.querySelectorAll('.star-rating .star').forEach(star => {
+                star.addEventListener('click', function() {
+                    const rating = parseInt(this.dataset.value);
+                    const container = this.closest('.star-rating');
+                    container.dataset.rating = rating;
+                    container.querySelectorAll('.star').forEach(s => {
+                        const v = parseInt(s.dataset.value);
+                        const icon = s.querySelector('i');
+                        if (icon) {
+                            icon.className = v <= rating ? 'bi bi-star-fill' : 'bi bi-star';
+                            s.style.color = v <= rating ? 'var(--gold-600,#DBA102)' : 'var(--gray-300)';
+                        } else s.classList.toggle('active', v <= rating);
+                    });
+                });
+            });
+
+            document.getElementById('fillForm').addEventListener('submit', handleSubmit);
+        }
+
+        function renderFillQuestion(q, si, qi) {
+            const fieldId = `q_${si}_${qi}`;
+            let inputHtml = '';
+
+            switch(q.type) {
+                case 'short_answer':
+                    inputHtml = `<input type="text" class="form-control q-input" data-qid="${fieldId}" placeholder="أدخل إجابتك">`;
+                    break;
+                case 'paragraph':
+                    inputHtml = `<textarea class="form-control q-input" data-qid="${fieldId}" rows="4" placeholder="أدخل إجابتك"></textarea>`;
+                    break;
+                case 'multiple_choice':
+                    inputHtml = (q.options || []).map((opt, oi) => `
+                        <div class="form-check">
+                            <input type="radio" class="form-check-input q-input" name="${fieldId}" value="${Utils.escapeHtml(opt)}" data-qid="${fieldId}" id="${fieldId}_${oi}">
+                            <label class="form-check-label" for="${fieldId}_${oi}">${Utils.escapeHtml(opt)}</label>
+                        </div>
+                    `).join('');
+                    break;
+                case 'checkboxes':
+                    inputHtml = (q.options || []).map((opt, oi) => `
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input q-input-cb" data-qid="${fieldId}" value="${Utils.escapeHtml(opt)}" id="${fieldId}_${oi}">
+                            <label class="form-check-label" for="${fieldId}_${oi}">${Utils.escapeHtml(opt)}</label>
+                        </div>
+                    `).join('');
+                    break;
+                case 'dropdown':
+                    const opts = q.options || [];
+                    inputHtml = `<div class="dropdown-with-other" data-qid="${fieldId}">
+                        <select class="form-select q-input q-dropdown" data-qid="${fieldId}">
+                            <option value="">اختر...</option>
+                            ${opts.map(opt => `<option value="${Utils.escapeHtml(opt)}">${Utils.escapeHtml(opt)}</option>`).join('')}
+                            <option value="__أخرى__">أخرى</option>
+                        </select>
+                        <input type="text" class="form-control q-input q-other-input mt-2" data-qid="${fieldId}" data-other-for="${fieldId}" placeholder="حدد خيارك..." style="display:none;max-width:400px;">
+                    </div>`;
+                    break;
+                case 'date_only':
+                    inputHtml = `<input type="date" class="form-control q-input" data-qid="${fieldId}">`;
+                    break;
+                case 'date_time':
+                    inputHtml = `<input type="datetime-local" class="form-control q-input" data-qid="${fieldId}">`;
+                    break;
+                case 'rating':
+                    const maxR = q.maxRating || 5;
+                    inputHtml = `<div class="star-rating" data-qid="${fieldId}" data-rating="0" style="display:flex;gap:6px;direction:ltr;font-size:28px;">
+                        ${Array.from({length: maxR}, (_, i) => `<button type="button" class="star border-0 bg-transparent p-0" data-value="${i+1}" style="cursor:pointer;color:var(--gray-300);"><i class="bi bi-star"></i></button>`).join('')}
+                    </div>`;
+                    break;
+                case 'file_upload':
+                    inputHtml = `<input type="file" class="form-control q-input q-file" data-qid="${fieldId}" accept=".pdf,.doc,.docx,image/*">
+                    <small class="text-muted">PDF، Word، أو صور — حد أقصى 10MB</small>`;
+                    break;
+                case 'table':
+                    const rows = q.tableRows || ['صف 1', 'صف 2'];
+                    const cols = q.tableCols || ['عمود 1', 'عمود 2'];
+                    let tableBody = '<thead><tr><th></th>' + cols.map(c => `<th style="padding:8px;text-align:center;">${Utils.escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+                    rows.forEach((row, ri) => {
+                        tableBody += `<tr><td style="padding:8px;font-weight:600;">${Utils.escapeHtml(row)}</td>`;
+                        cols.forEach((_, ci) => {
+                            tableBody += `<td style="padding:4px;"><input type="text" class="form-control form-control-sm q-input q-table-cell" data-qid="${fieldId}" data-r="${ri}" data-c="${ci}" placeholder="..."></td>`;
+                        });
+                        tableBody += '</tr>';
+                    });
+                    tableBody += '</tbody>';
+                    inputHtml = `<div class="table-responsive"><table class="table table-bordered table-sm" style="font-size:13px;">${tableBody}</table></div>`;
+                    break;
+                case 'multiple_choice_grid':
+                    const gRows = q.gridRows || ['صف 1', 'صف 2'];
+                    const gCols = q.gridCols || ['نعم', 'لا'];
+                    let gridHtml = '<div class="table-responsive"><table class="table table-bordered table-sm" style="font-size:13px;"><thead><tr><th></th>' + gCols.map(c => `<th style="padding:8px;text-align:center;">${Utils.escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+                    gRows.forEach((row, ri) => {
+                        gridHtml += `<tr><td style="padding:8px;font-weight:600;">${Utils.escapeHtml(row)}</td>`;
+                        gCols.forEach((_, ci) => {
+                            gridHtml += `<td style="padding:4px;text-align:center;"><input type="radio" class="form-check-input q-input q-grid-radio" name="${fieldId}_r${ri}" value="${Utils.escapeHtml(gCols[ci])}" data-qid="${fieldId}" data-r="${ri}" data-c="${ci}"></td>`;
+                        });
+                        gridHtml += '</tr>';
+                    });
+                    gridHtml += '</tbody></table></div>';
+                    inputHtml = gridHtml;
+                    break;
+                case 'checkbox_grid':
+                    const cbRows = q.gridRows || ['صف 1', 'صف 2'];
+                    const cbCols = q.gridCols || ['نعم', 'لا'];
+                    let cbGridHtml = '<div class="table-responsive"><table class="table table-bordered table-sm" style="font-size:13px;"><thead><tr><th></th>' + cbCols.map(c => `<th style="padding:8px;text-align:center;">${Utils.escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+                    cbRows.forEach((row, ri) => {
+                        cbGridHtml += `<tr><td style="padding:8px;font-weight:600;">${Utils.escapeHtml(row)}</td>`;
+                        cbCols.forEach((c, ci) => {
+                            cbGridHtml += `<td style="padding:4px;text-align:center;"><input type="checkbox" class="form-check-input q-input-cb q-grid-cb" value="${Utils.escapeHtml(c)}" data-qid="${fieldId}" data-r="${ri}" data-rowlabel="${Utils.escapeHtml(row)}"></td>`;
+                        });
+                        cbGridHtml += '</tr>';
+                    });
+                    cbGridHtml += '</tbody></table></div>';
+                    inputHtml = cbGridHtml;
+                    break;
+                default:
+                    inputHtml = `<input type="text" class="form-control q-input" data-qid="${fieldId}">`;
+            }
+
+            return `
+            <div class="question-card" data-required="${q.required}" data-qid="${fieldId}">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="question-number">${qi + 1}</span>
+                    <span style="font-weight:600;font-size:15px;">${Utils.escapeHtml(q.text)} ${q.required ? '<span class="text-danger">*</span>' : ''}</span>
+                </div>
+                <div style="padding-right:36px;">
+                    ${inputHtml}
+                    <div class="invalid-feedback" style="display:none;color:var(--danger);font-size:12px;margin-top:4px;">هذا الحقل مطلوب</div>
+                </div>
+            </div>`;
+        }
+
+        function handleSubmit(e) {
+            e.preventDefault();
+            let valid = true;
+            const answers = [];
+            let qIndex = 0;
+
+            formTemplate.sections.forEach((section, si) => {
+                section.questions.forEach((q, qi) => {
+                    const fieldId = `q_${si}_${qi}`;
+                    let value = '';
+
+                    if (q.type === 'checkboxes') {
+                        const checked = [...document.querySelectorAll(`.q-input-cb[data-qid="${fieldId}"]:checked`)];
+                        value = checked.map(c => c.value).join('، ');
+                    } else if (q.type === 'checkbox_grid') {
+                        const byRow = {};
+                        document.querySelectorAll(`.q-grid-cb[data-qid="${fieldId}"]:checked`).forEach(cb => {
+                            const r = cb.dataset.r, rl = cb.dataset.rowlabel || ('صف '+(parseInt(r)+1));
+                            if (!byRow[rl]) byRow[rl] = [];
+                            byRow[rl].push(cb.value);
+                        });
+                        value = Object.entries(byRow).map(([k,v]) => k + ': ' + v.join('، ')).join(' | ');
+                    } else if (q.type === 'multiple_choice') {
+                        const checked = document.querySelector(`input[name="${fieldId}"]:checked`);
+                        value = checked ? checked.value : '';
+                    } else if (q.type === 'multiple_choice_grid') {
+                        const rows = q.gridRows || [];
+                        const parts = [];
+                        rows.forEach((_, ri) => {
+                            const c = document.querySelector(`.q-grid-radio[name="${fieldId}_r${ri}"]:checked`);
+                            if (c) parts.push(rows[ri] + ': ' + c.value);
+                        });
+                        value = parts.join(' | ');
+                    } else if (q.type === 'dropdown') {
+                        const sel = document.querySelector(`.q-dropdown[data-qid="${fieldId}"]`);
+                        value = sel ? sel.value : '';
+                        if (value === '__أخرى__') {
+                            const other = document.querySelector(`.q-other-input[data-other-for="${fieldId}"]`);
+                            value = other ? other.value.trim() : '';
+                        }
+                    } else if (q.type === 'rating') {
+                        const container = document.querySelector(`.star-rating[data-qid="${fieldId}"]`);
+                        value = container ? container.dataset.rating : '0';
+                        if (value === '0') value = '';
+                    } else if (q.type === 'file_upload') {
+                        const fileIn = document.querySelector(`.q-file[data-qid="${fieldId}"]`);
+                        value = fileIn?.files?.[0] ? fileIn.files[0].name : '';
+                    } else if (q.type === 'table') {
+                        const cells = document.querySelectorAll(`.q-table-cell[data-qid="${fieldId}"]`);
+                        const rows = q.tableRows || [];
+                        const cols = q.tableCols || [];
+                        const parts = [];
+                        cells.forEach(cell => {
+                            const r = parseInt(cell.dataset.r), c = parseInt(cell.dataset.c);
+                            if (cell.value.trim()) parts.push((rows[r]||'') + ' - ' + (cols[c]||'') + ': ' + cell.value);
+                        });
+                        value = parts.join(' | ');
+                    } else {
+                        const input = document.querySelector(`.q-input[data-qid="${fieldId}"]`);
+                        value = input ? input.value : '';
+                    }
+
+                    const card = document.querySelector(`.question-card[data-qid="${fieldId}"]`);
+                    const feedback = card?.querySelector('.invalid-feedback');
+
+                    if (q.required && !value.trim()) {
+                        valid = false;
+                        if (card) { card.style.borderColor = 'var(--danger)'; card.style.background = 'rgba(220,53,69,0.03)'; }
+                        if (feedback) feedback.style.display = 'block';
+                    } else {
+                        if (card) { card.style.borderColor = ''; card.style.background = ''; }
+                        if (feedback) feedback.style.display = 'none';
+                    }
+
+                    answers.push({ question: q.text, answer: value, type: q.type });
+                    qIndex++;
+                });
+            });
+
+            if (!valid) {
+                Toast.error('يرجى ملء جميع الحقول المطلوبة');
+                return;
+            }
+
+            // Update received form
+            const allReceived = DataManager.getReceivedForms();
+            const idx = allReceived.findIndex(r => r.id == receivedId);
+            if (idx >= 0) {
+                allReceived[idx].status = 'تم الرد';
+                allReceived[idx].answers = answers;
+                allReceived[idx].replyDate = new Date().toISOString();
+                DataManager.setReceivedForms(allReceived);
+            }
+
+            // Save reply
+            const replies = DataManager.getReplies();
+            replies.push({
+                id: DataManager.generateId(),
+                receivedFormId: receivedId,
+                formId: receivedItem.formId,
+                formName: receivedItem.formName,
+                responderId: user.id,
+                responderName: user.fullName,
+                responderDepartment: user.departmentName,
+                answers,
+                replyDate: new Date().toISOString()
+            });
+            DataManager.setReplies(replies);
+
+            // Create notification for sender
+            DataManager.addNotification({
+                formId: receivedItem.formId,
+                formName: receivedItem.formName,
+                senderName: user.fullName,
+                senderDepartment: user.departmentName,
+                recipientId: receivedItem.senderId,
+                date: new Date().toISOString().split('T')[0],
+                time: Utils.formatTime(new Date()),
+                type: 'form_reply',
+                message: `تم الرد على نموذج "${receivedItem.formName}" بواسطة ${user.fullName}`
+            });
+
+            // Also add the reply to the sender's received forms
+            const senderReceived = {
+                id: DataManager.generateId(),
+                formId: receivedItem.formId,
+                formName: receivedItem.formName,
+                formIcon: receivedItem.formIcon,
+                senderId: user.id,
+                senderName: user.fullName,
+                senderDepartment: user.departmentName,
+                recipientId: receivedItem.senderId,
+                recipientName: receivedItem.senderName,
+                category: 'reply',
+                sentDate: new Date().toISOString(),
+                replyDate: new Date().toISOString(),
+                status: 'تم الرد',
+                isRead: false,
+                answers
+            };
+            allReceived.push(senderReceived);
+            DataManager.setReceivedForms(allReceived);
+
+            Toast.success('تم إرسال النموذج بنجاح!');
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> تم الإرسال';
+
+            setTimeout(() => window.location.href = '/pages/inbox.html', 1500);
+        }
+    </script>
+</body>
+</html>

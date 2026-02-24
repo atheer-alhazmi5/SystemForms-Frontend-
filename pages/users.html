@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة المستخدمين - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage(['Admin', 'Manager']);
+        if (user) renderUsers();
+
+        function renderUsers() {
+            const mc = document.getElementById('main-content');
+            let users = DataManager.getUsers();
+
+            // Manager sees only their department
+            if (user.role === 'Manager') {
+                users = users.filter(u => u.departmentId === user.departmentId);
+            }
+
+            mc.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="page-title mb-0">إدارة المستخدمين</h2>
+                    ${user.role === 'Admin' ? `
+                        <button class="btn btn-primary" onclick="showAddUserModal()">
+                            <i class="bi bi-person-plus"></i> إضافة مستخدم جديد
+                        </button>
+                    ` : ''}
+                </div>
+
+                <div class="info-box mb-4">
+                    <i class="bi bi-info-circle"></i>
+                    <span>الأدوار: مدير وحدة تنظيمية، ضابط اتصال، موظف. (مدير النظام واحد فقط ولا يُعيَّن من هذه الصفحة)</span>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>ت</th><th>الصورة</th><th>الاسم</th>
+                                    <th>الوحدة التنظيمية</th><th>البريد الإلكتروني</th>
+                                    <th>الدور</th><th>الحالة</th><th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${users.map((u, i) => `
+                                    <tr>
+                                        <td>${i + 1}</td>
+                                        <td>${Utils.getAvatar(u.fullName)}</td>
+                                        <td style="font-weight:600;">${Utils.escapeHtml(u.fullName)}</td>
+                                        <td style="font-size:13px;">${Utils.escapeHtml(u.departmentName || '-')}</td>
+                                        <td style="font-size:13px;" dir="ltr">${Utils.escapeHtml(u.email || '-')}</td>
+                                        <td><span class="badge bg-gold-subtle text-gold">${Utils.escapeHtml(APP_CONFIG.ROLE_LABELS[u.role] || u.roleLabel || u.role)}</span></td>
+                                        <td>${Utils.getStatusBadge(u.status || 'Active')}</td>
+                                        <td>${renderUserActions(u)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderUserActions(u) {
+            let html = '';
+            if (user.role === 'Admin' && u.id !== user.id && u.role !== 'Admin') {
+                html += `<button class="btn btn-outline-primary btn-sm me-1" onclick="showEditRoleModal(${u.id})"><i class="bi bi-pencil"></i> تعديل</button>`;
+            }
+            if (user.role === 'Manager' && u.role === 'Employee' && u.id !== user.id) {
+                if (u.status === 'Active') {
+                    html += `<button class="btn btn-outline-secondary btn-sm" onclick="toggleStatus(${u.id},'Inactive')">إيقاف</button>`;
+                } else {
+                    html += `<button class="btn btn-success btn-sm" onclick="toggleStatus(${u.id},'Active')">تفعيل</button>`;
+                }
+            }
+            if (user.role === 'Admin' && u.id !== user.id) {
+                if (u.status === 'Active') {
+                    html += `<button class="btn btn-outline-secondary btn-sm" onclick="toggleStatus(${u.id},'Inactive')">إيقاف</button>`;
+                } else {
+                    html += `<button class="btn btn-success btn-sm" onclick="toggleStatus(${u.id},'Active')">تفعيل</button>`;
+                }
+            }
+            return html || '-';
+        }
+
+        function toggleStatus(userId, newStatus) {
+            const users = DataManager.getUsers();
+            const idx = users.findIndex(u => u.id === userId);
+            if (idx >= 0) {
+                users[idx].status = newStatus;
+                DataManager.setUsers(users);
+                Toast.success(newStatus === 'Active' ? 'تم تفعيل المستخدم' : 'تم إيقاف المستخدم');
+                renderUsers();
+            }
+        }
+
+        function showAddUserModal() {
+            ModalHelper.show({
+                id: 'addUserModal',
+                title: '<div>إضافة مستخدم جديد</div><div style="font-size:13px;font-weight:400;opacity:.8;">ابحث برقم الهوية لإضافة المستخدم</div>',
+                body: `
+                    <div class="mb-4">
+                        <label class="form-label">رقم الهوية</label>
+                        <div class="d-flex gap-2">
+                            <input type="text" class="form-control" id="adIdNumber" dir="ltr" placeholder="أدخل رقم الهوية">
+                            <button class="btn btn-primary" onclick="searchAD()">عرض</button>
+                        </div>
+                    </div>
+                    <div id="adResult"></div>
+                `,
+                footer: `
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+                    <button class="btn btn-primary" id="addUserBtn" disabled onclick="addUserFromAD()">إضافة المستخدم للنظام</button>
+                `,
+                headerBg: 'bg-primary',
+                size: 'lg'
+            });
+        }
+
+        let foundADUser = null;
+        let selectedRole = null;
+
+        function searchAD() {
+            const idNum = document.getElementById('adIdNumber').value.trim();
+            const result = document.getElementById('adResult');
+            foundADUser = AD_DIRECTORY.find(u => u.idNumber === idNum);
+
+            if (!foundADUser) {
+                result.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle"></i> لم يتم العثور على المستخدم</div>';
+                document.getElementById('addUserBtn').disabled = true;
+                return;
+            }
+
+            const dept = Utils.getDeptById(foundADUser.departmentId);
+            selectedRole = null;
+
+            result.innerHTML = `
+                <div class="alert alert-success mb-3"><i class="bi bi-check-circle"></i> تم العثور على المستخدم</div>
+                <div class="mb-3"><strong>الاسم الكامل:</strong> ${Utils.escapeHtml(foundADUser.fullName)}</div>
+                <div class="mb-3">
+                    <label class="form-label">اختيار الدور:</label>
+                    <div class="d-flex gap-2">
+                        <button class="role-btn role-gold" onclick="selectRole(this,'Manager')">مدير وحدة تنظيمية</button>
+                        <button class="role-btn role-green" onclick="selectRole(this,'Employee')">ضابط اتصال</button>
+                        <button class="role-btn role-blue" onclick="selectRole(this,'Staff')">موظف</button>
+                    </div>
+                </div>
+                <div class="mb-3"><strong>القسم:</strong> ${Utils.escapeHtml(dept ? dept.name : '-')}</div>
+                <div><strong>البريد:</strong> <span dir="ltr">${Utils.escapeHtml(foundADUser.email)}</span></div>
+            `;
+        }
+
+        function selectRole(btn, role) {
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedRole = role;
+            document.getElementById('addUserBtn').disabled = false;
+        }
+
+        function addUserFromAD() {
+            if (!foundADUser || !selectedRole) return;
+            const users = DataManager.getUsers();
+            const existing = users.find(u => u.email === foundADUser.email);
+            if (existing) { Toast.error('المستخدم موجود مسبقاً'); return; }
+
+            const dept = Utils.getDeptById(foundADUser.departmentId);
+            users.push({
+                id: Date.now(),
+                username: foundADUser.email.split('@')[0],
+                email: foundADUser.email,
+                fullName: foundADUser.fullName,
+                role: selectedRole,
+                roleLabel: APP_CONFIG.ROLE_LABELS[selectedRole],
+                departmentId: foundADUser.departmentId,
+                departmentName: dept ? dept.name : '',
+                status: 'Active'
+            });
+            DataManager.setUsers(users);
+            ModalHelper.close('addUserModal');
+            Toast.success('تم إضافة المستخدم بنجاح');
+            renderUsers();
+        }
+
+        function showEditRoleModal(userId) {
+            const u = DataManager.getUsers().find(x => x.id === userId);
+            if (!u) return;
+
+            const depts = DataManager.getDepartments();
+            ModalHelper.show({
+                id: 'editRoleModal',
+                title: `<div>تعديل دور المستخدم</div><div style="font-size:13px;font-weight:400;opacity:.8;">${Utils.escapeHtml(u.fullName)}</div>`,
+                body: `
+                    <div class="mb-3 p-3" style="background:var(--gray-50);border-radius:8px;">
+                        <div><strong>الاسم:</strong> ${Utils.escapeHtml(u.fullName)}</div>
+                        <div><strong>البريد:</strong> <span dir="ltr">${Utils.escapeHtml(u.email)}</span></div>
+                        <div><strong>القسم:</strong> ${Utils.escapeHtml(u.departmentName)}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">اختيار الدور:</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="role-btn role-gold ${u.role === 'Manager' ? 'selected' : ''}" onclick="selectEditRole(this,'Manager')">مدير وحدة تنظيمية</button>
+                            <button class="role-btn role-green ${u.role === 'Employee' ? 'selected' : ''}" onclick="selectEditRole(this,'Employee')">ضابط اتصال</button>
+                            <button class="role-btn role-blue ${u.role === 'Staff' ? 'selected' : ''}" onclick="selectEditRole(this,'Staff')">موظف</button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">القسم:</label>
+                        <select class="form-select" id="editDept">
+                            ${depts.map(d => `<option value="${d.id}" ${u.departmentId === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
+                        </select>
+                    </div>
+                `,
+                footer: `
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+                    <button class="btn btn-primary" onclick="saveEditRole(${userId})">حفظ التغييرات</button>
+                `,
+                headerBg: 'bg-primary'
+            });
+            window._editRole = u.role;
+        }
+
+        function selectEditRole(btn, role) {
+            document.querySelectorAll('#editRoleModal .role-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            window._editRole = role;
+        }
+
+        function saveEditRole(userId) {
+            const users = DataManager.getUsers();
+            const idx = users.findIndex(u => u.id === userId);
+            if (idx < 0) return;
+            const newDeptId = parseInt(document.getElementById('editDept').value);
+            const dept = Utils.getDeptById(newDeptId);
+            users[idx].role = window._editRole;
+            users[idx].roleLabel = APP_CONFIG.ROLE_LABELS[window._editRole];
+            users[idx].departmentId = newDeptId;
+            users[idx].departmentName = dept ? dept.name : users[idx].departmentName;
+            DataManager.setUsers(users);
+            ModalHelper.close('editRoleModal');
+            Toast.success('تم تحديث دور المستخدم');
+            renderUsers();
+        }
+    </script>
+</body>
+</html>

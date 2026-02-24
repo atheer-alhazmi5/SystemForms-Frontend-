@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة القيادة - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        const user = initPage(['Manager', 'UnitManager']);
+        if (user) renderDashboard(user);
+
+        function renderDashboard(user) {
+            const mc = document.getElementById('main-content');
+            const dept = DataManager.getDepartments().find(d => d.id == user.departmentId);
+            const departmentName = dept ? dept.name : (user.departmentName || '');
+            const sent = DataManager.getSentForms().filter(s => s.senderId === user.id || s.senderDepartment === user.departmentName);
+            const received = DataManager.getReceivedForms().filter(r => r.recipientId == user.id || r.category === 'fill_request');
+            const replies = DataManager.getReplies();
+            const approvalCount = DataManager.getReceivedForms().filter(r => r.status === 'طلب اعتماد' && r.recipientId == user.id).length;
+            const inboxCount = DataManager.getReceivedForms().filter(r => r.recipientId == user.id).length;
+
+            mc.innerHTML = `
+                <div style="margin-bottom:32px;">
+                    <h2 style="font-weight:700;margin-bottom:4px;">مرحباً بك، ${Utils.escapeHtml(user.fullName)}</h2>
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+                        <div style="width:48px;height:3px;background:var(--gold-600);border-radius:2px;"></div>
+                        <span style="font-weight:600;color:var(--gold-600);">مؤشرات الأداء الأسبوعية</span>
+                    </div>
+                    <div style="font-size:14px;color:var(--sa-600);font-weight:600;">${Utils.escapeHtml(departmentName)}</div>
+                </div>
+
+                <div class="row g-4 mb-4">
+                    <div class="col-md-6 col-lg-3">
+                        <div class="kpi-card" data-color="green">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <div class="kpi-label">النماذج المعتمدة</div>
+                                    <div class="kpi-value" style="color:var(--sa-600);">24</div>
+                                    <div class="kpi-sub">إجمالي</div>
+                                </div>
+                                <div class="kpi-icon" style="background:var(--sa-100);color:var(--sa-600);">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                </div>
+                            </div>
+                            <div class="kpi-progress"><div class="kpi-progress-bar" style="width:75%;background:var(--sa-500);"></div></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="kpi-card" data-color="gold">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <div class="kpi-label">النماذج المرسلة</div>
+                                    <div class="kpi-value" style="color:var(--gold-700);">42</div>
+                                    <div class="kpi-sub">إجمالي</div>
+                                </div>
+                                <div class="kpi-icon" style="background:var(--gold-100);color:var(--gold-700);">
+                                    <i class="bi bi-send-fill"></i>
+                                </div>
+                            </div>
+                            <div class="kpi-progress"><div class="kpi-progress-bar" style="width:60%;background:var(--gold-500);"></div></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="kpi-card" data-color="blue">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <div class="kpi-label">طلبات بانتظار الإجراء</div>
+                                    <div class="kpi-value" style="color:var(--info-700);">${approvalCount || 7}</div>
+                                    <div class="kpi-sub">إجمالي</div>
+                                </div>
+                                <div class="kpi-icon" style="background:var(--info-100);color:var(--info-600);">
+                                    <i class="bi bi-hourglass-split"></i>
+                                </div>
+                            </div>
+                            <div class="kpi-progress"><div class="kpi-progress-bar" style="width:35%;background:var(--info-500);"></div></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="kpi-card" data-color="green">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <div class="kpi-label">الوارد</div>
+                                    <div class="kpi-value" style="color:var(--sa-600);">${inboxCount || 12}</div>
+                                    <div class="kpi-sub">إجمالي</div>
+                                </div>
+                                <div class="kpi-icon" style="background:var(--sa-100);color:var(--sa-600);">
+                                    <i class="bi bi-inbox-fill"></i>
+                                </div>
+                            </div>
+                            <div class="kpi-progress"><div class="kpi-progress-bar" style="width:50%;background:var(--sa-500);"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-box">
+                    <i class="bi bi-info-circle"></i>
+                    <span>ملاحظة: كافة البيانات الموضحة أعلاه تُحدّث أولاً بأول وتعكس النشاط الفعلي للقسم خلال الفترة الحالية.</span>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إنشاء نموذج - نظام إدارة النماذج</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/styles.css" rel="stylesheet">
+    <style>
+        body { background: #f5f5f5; margin: 0; }
+
+        /* ===== WIZARD LAYOUT ===== */
+        .wizard-layout {
+            display: flex; min-height: 100vh;
+        }
+
+        /* ===== STEPPER SIDEBAR (LEFT) ===== */
+        .wizard-stepper {
+            width: 280px; min-width: 280px;
+            background: #fff; border-right: 1px solid #e5e5e5;
+            display: flex; flex-direction: column;
+            align-items: center;
+            padding: 24px 28px;
+            padding-top: calc(20vh);
+        }
+        .stepper-steps {
+            display: flex; flex-direction: column;
+            align-items: center; gap: 0;
+            position: relative;
+        }
+        .stepper-step {
+            display: flex; flex-direction: row-reverse;
+            align-items: center; gap: 16px;
+            cursor: pointer; position: relative;
+            z-index: 2;
+        }
+        .stepper-circle {
+            width: 48px; height: 48px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; font-weight: 700;
+            border: 3px solid #d4d4d4; color: #a3a3a3;
+            background: #fff; transition: all .3s ease;
+            flex-shrink: 0;
+        }
+        .stepper-step.active .stepper-circle {
+            border-color: var(--sa-600, #1B8354); color: var(--sa-600, #1B8354);
+        }
+        .stepper-step.completed .stepper-circle {
+            border-color: var(--sa-600, #1B8354); background: var(--sa-600, #1B8354); color: #fff;
+        }
+        .stepper-info { text-align: right; }
+        .stepper-title {
+            font-size: 14px; font-weight: 700; color: #a3a3a3;
+            line-height: 1.3;
+        }
+        .stepper-step.active .stepper-title,
+        .stepper-step.completed .stepper-title { color: #212529; }
+        .stepper-desc {
+            font-size: 12px; color: #a3a3a3; margin-top: 2px;
+        }
+        .stepper-step.active .stepper-desc { color: #6c757d; }
+        .stepper-line {
+            width: 3px; height: 48px; background: #e5e5e5;
+            margin: 0; position: relative; z-index: 1;
+        }
+        .stepper-line.done { background: var(--sa-600, #1B8354); }
+
+        /* ===== MAIN CONTENT ===== */
+        .wizard-main {
+            flex: 1; display: flex; flex-direction: column;
+            overflow-y: auto;
+        }
+        .wizard-header {
+            background: #fff; border-bottom: 1px solid #e5e5e5;
+            padding: 16px 32px; display: flex;
+            align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 10;
+        }
+        .wizard-body {
+            flex: 1; padding: 32px;
+            max-width: 860px; width: 100%;
+            margin: 0 auto;
+        }
+        .wizard-footer {
+            background: #fff; border-top: 1px solid #e5e5e5;
+            padding: 16px 32px; display: flex;
+            align-items: center; justify-content: center;
+            gap: 16px; position: sticky; bottom: 0;
+            z-index: 10;
+        }
+
+        /* ===== FOOTER BUTTONS (matching screenshot) ===== */
+        .btn-next {
+            background: var(--sa-600, #1B8354); color: #fff;
+            border: none; border-radius: 10px;
+            padding: 14px 48px; font-size: 16px;
+            font-weight: 700; cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            transition: all .2s;
+        }
+        .btn-next:hover { background: var(--sa-800, #14573A); transform: translateY(-1px); }
+        .btn-next:disabled { background: #a3a3a3; cursor: not-allowed; transform: none; }
+        .btn-back {
+            background: #fff; color: #404040;
+            border: 2px solid #d4d4d4; border-radius: 10px;
+            padding: 14px 48px; font-size: 16px;
+            font-weight: 700; cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            transition: all .2s;
+        }
+        .btn-back:hover { border-color: #a3a3a3; background: #fafafa; }
+
+        /* ===== SECTION CARD ===== */
+        .section-card {
+            background: #fff; border: 1px solid #e5e5e5;
+            border-radius: 16px; border-right: 5px solid var(--sa-600, #1B8354);
+            margin-bottom: 24px; overflow: hidden;
+        }
+        .section-header {
+            padding: 20px 24px; display: flex;
+            align-items: center; justify-content: space-between;
+        }
+        .section-title-input {
+            font-size: 18px; font-weight: 700;
+            border: none; outline: none; background: transparent;
+            color: #212529; font-family: 'Cairo', sans-serif;
+            width: 100%;
+        }
+        .section-title-input:focus {
+            border-bottom: 2px solid var(--sa-600, #1B8354);
+        }
+        .section-body { padding: 0 24px 24px; }
+
+        /* ===== QUESTION CARD (Google Forms style) ===== */
+        .q-card {
+            background: #fafafa; border: 1px solid #e5e5e5;
+            border-radius: 12px; padding: 20px;
+            margin-bottom: 16px; transition: box-shadow .2s, border-color .2s;
+        }
+        .q-card:hover { border-color: #d4d4d4; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+        .q-card:focus-within { border-color: var(--sa-600, #1B8354); box-shadow: 0 0 0 2px rgba(31,107,79,.08); }
+
+        .q-top {
+            display: flex; align-items: center; gap: 12px;
+            margin-bottom: 16px;
+        }
+        .q-num {
+            width: 32px; height: 32px; border-radius: 50%;
+            background: var(--sa-600, #1B8354); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 700; flex-shrink: 0;
+        }
+        .q-text-input {
+            flex: 1; border: 1px solid #e5e5e5; border-radius: 8px;
+            padding: 10px 14px; font-size: 14px; font-weight: 600;
+            font-family: 'Cairo', sans-serif; color: #212529;
+            background: #fff; transition: border-color .2s;
+        }
+        .q-text-input:focus { border-color: var(--sa-600, #1B8354); outline: none; box-shadow: 0 0 0 2px rgba(31,107,79,.08); }
+        .q-text-input::placeholder { color: #a3a3a3; font-weight: 400; }
+
+        .q-type-select {
+            width: 180px; border: 1px solid #e5e5e5; border-radius: 8px;
+            padding: 10px 12px; font-size: 13px; font-weight: 600;
+            font-family: 'Cairo', sans-serif; color: #404040;
+            background: #fff; cursor: pointer; appearance: auto;
+        }
+        .q-type-select:focus { border-color: var(--sa-600, #1B8354); outline: none; }
+
+        /* ===== OPTIONS AREA ===== */
+        .q-options { padding-right: 44px; margin-top: 4px; }
+        .q-option-row {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 10px;
+        }
+        .q-option-icon {
+            color: #a3a3a3; font-size: 16px; flex-shrink: 0; width: 20px; text-align: center;
+        }
+        .q-option-input {
+            flex: 1; border: none; border-bottom: 1px solid #e5e5e5;
+            padding: 6px 4px; font-size: 14px;
+            font-family: 'Cairo', sans-serif; color: #212529;
+            background: transparent; transition: border-color .2s;
+        }
+        .q-option-input:focus { border-color: var(--sa-600, #1B8354); outline: none; }
+        .q-option-remove {
+            background: none; border: none; color: #dc3545;
+            cursor: pointer; font-size: 16px; padding: 4px;
+            opacity: .6; transition: opacity .15s;
+        }
+        .q-option-remove:hover { opacity: 1; }
+        .q-add-option {
+            background: none; border: none; color: var(--sa-600, #1B8354);
+            font-weight: 600; font-size: 13px; cursor: pointer;
+            padding: 4px 0; font-family: 'Cairo', sans-serif;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .q-add-option:hover { text-decoration: underline; }
+
+        /* ===== QUESTION FOOTER ===== */
+        .q-footer {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 16px; padding-top: 12px;
+            border-top: 1px solid #f0f0f0;
+        }
+        .q-delete-btn {
+            background: none; border: none; color: #dc3545;
+            font-weight: 600; font-size: 13px; cursor: pointer;
+            display: flex; align-items: center; gap: 4px;
+            font-family: 'Cairo', sans-serif; opacity: .7;
+            transition: opacity .15s;
+        }
+        .q-delete-btn:hover { opacity: 1; }
+
+        /* ===== ADD QUESTION BUTTON ===== */
+        .add-q-btn {
+            background: #fff; border: 2px dashed #d4d4d4;
+            border-radius: 12px; padding: 16px;
+            text-align: center; cursor: pointer;
+            color: var(--sa-600, #1B8354); font-weight: 600; font-size: 14px;
+            font-family: 'Cairo', sans-serif;
+            transition: all .2s; display: flex;
+            align-items: center; justify-content: center; gap: 8px;
+        }
+        .add-q-btn:hover { border-color: var(--sa-600, #1B8354); background: rgba(31,107,79,.03); }
+
+        /* ===== PREVIEW ===== */
+        .preview-card {
+            background: #fff; border: 1px solid #e5e5e5;
+            border-radius: 12px; padding: 24px; margin-bottom: 16px;
+        }
+        .preview-q-num {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: var(--sa-600, #1B8354); color: #fff;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700; margin-left: 10px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .wizard-layout { flex-direction: column; }
+            .wizard-stepper {
+                width: 100%; min-width: 100%;
+                flex-direction: row; padding: 16px;
+                border-right: none; border-bottom: 1px solid #e5e5e5;
+                overflow-x: auto;
+            }
+            .stepper-steps { flex-direction: row; gap: 0; }
+            .stepper-step { flex-direction: column; gap: 4px; }
+            .stepper-info { text-align: center; }
+            .stepper-line { width: 40px; height: 3px; }
+            .stepper-circle { width: 36px; height: 36px; font-size: 14px; }
+            .wizard-body { padding: 16px; }
+            .btn-next, .btn-back { padding: 12px 32px; font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="builder-app"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+        DataManager.init();
+        const user = AuthService.requireAuth(['Admin', 'Manager', 'UnitManager', 'Employee']);
+        if (!user) throw new Error('Unauthorized');
+
+        // === STATE ===
+        let currentStep = 1; // 1, 2, 3
+        const STEPS = [
+            { num: 1, title: 'إعدادات النموذج', desc: 'العنوان والتصنيف والمستهدفين' },
+            { num: 2, title: 'تصميم الأسئلة', desc: 'إضافة الأقسام والأسئلة' },
+            { num: 3, title: 'المعاينة والنشر', desc: 'مراجعة النموذج ونشره' }
+        ];
+
+        let formData = {
+            name: '', description: '', category: '', categoryId: null,
+            icon: 'document', departments: [], users: [],
+            startDate: '', endDate: '', pinAsReady: false,
+            sections: [{ id: 1, title: 'القسم الأول', questions: [] }]
+        };
+
+        // Load template settings only (NOT questions) when using a ready-made form
+        const params = new URLSearchParams(window.location.search);
+        const templateId = params.get('templateId');
+        if (templateId) {
+            const template = DataManager.getForms().find(f => f.id === templateId);
+            if (template) {
+                formData.name = template.name;
+                formData.description = template.description;
+                formData.icon = template.icon || 'document';
+                formData.category = template.category || '';
+            }
+        }
+
+        const QUESTION_TYPES = [
+            { value: 'short_answer', label: 'إجابة قصيرة', icon: 'bi-text-left' },
+            { value: 'paragraph', label: 'فقرة', icon: 'bi-text-paragraph' },
+            { value: 'multiple_choice', label: 'خيارات متعددة', icon: 'bi-ui-radios' },
+            { value: 'checkboxes', label: 'مربعات اختيار', icon: 'bi-ui-checks' },
+            { value: 'dropdown', label: 'القائمة المنسدلة', icon: 'bi-menu-down' },
+            { value: 'date_only', label: 'تاريخ فقط', icon: 'bi-calendar-date' },
+            { value: 'date_time', label: 'تاريخ ووقت', icon: 'bi-calendar-event' },
+            { value: 'rating', label: 'تقييم', icon: 'bi-star' },
+            { value: 'file_upload', label: 'تحميل ملف', icon: 'bi-upload' },
+            { value: 'table', label: 'جدول بيانات', icon: 'bi-table' },
+            { value: 'multiple_choice_grid', label: 'شبكة خيارات متعددة', icon: 'bi-grid-3x3' },
+            { value: 'checkbox_grid', label: 'شبكة مربعات اختيار', icon: 'bi-grid-3x3-gap' }
+        ];
+
+        // === RENDER ===
+        render();
+
+        function render() {
+            const app = document.getElementById('builder-app');
+            app.innerHTML = `
+                <div class="wizard-layout">
+                    ${renderStepper()}
+                    <div class="wizard-main">
+                        <div class="wizard-header">
+                            <div>
+                                <h5 style="margin:0;font-weight:700;font-size:18px;">${formData.name || 'نموذج جديد'}</h5>
+                                <span style="font-size:12px;color:#6c757d;">إنشاء نموذج جديد</span>
+                            </div>
+                            <a href="javascript:history.back()" style="font-size:13px;color:#6c757d;text-decoration:none;">
+                                <i class="bi bi-x-lg"></i> إلغاء
+                            </a>
+                        </div>
+                        <div class="wizard-body">
+                            ${currentStep === 1 ? renderStep1() : currentStep === 2 ? renderStep2() : renderStep3()}
+                        </div>
+                        <div class="wizard-footer">
+                            ${currentStep > 1 ? '<button class="btn-back" onclick="prevStep()">رجوع</button>' : ''}
+                            ${currentStep < 3 ? '<button class="btn-next" onclick="nextStep()">التالي</button>' : ''}
+                            ${currentStep === 3 ? `<button class="btn-next" onclick="publishForm()"><i class="bi ${formData.pinAsReady ? 'bi-pin-angle' : 'bi-send'}" style="margin-left:8px;"></i> ${formData.pinAsReady ? 'تثبيت النموذج' : 'نشر النموذج'}</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            attachEvents();
+        }
+
+        function renderStepper() {
+            let html = '<aside class="wizard-stepper"><div class="stepper-steps">';
+            STEPS.forEach((step, i) => {
+                const state = currentStep > step.num ? 'completed' : currentStep === step.num ? 'active' : '';
+                html += `
+                    <div class="stepper-step ${state}" onclick="goToStep(${step.num})">
+                        <div class="stepper-circle">
+                            ${state === 'completed' ? '<i class="bi bi-check-lg"></i>' : step.num}
+                        </div>
+                        <div class="stepper-info">
+                            <div class="stepper-title">${step.title}</div>
+                            <div class="stepper-desc">${step.desc}</div>
+                        </div>
+                    </div>`;
+                if (i < STEPS.length - 1) {
+                    html += `<div class="stepper-line ${currentStep > step.num ? 'done' : ''}"></div>`;
+                }
+            });
+            html += '</div></aside>';
+            return html;
+        }
+
+        // =============================================
+        // STEP 1: SETTINGS
+        // =============================================
+        function renderStep1() {
+            const categories = DataManager.getCategories();
+            const departments = DataManager.getDepartments();
+            const allUsers = DataManager.getUsers().filter(u => u.id !== user.id);
+            const iconKeys = Object.keys(FORM_ICONS);
+
+            return `
+                <div class="section-card">
+                    <div class="section-body" style="padding-top:24px;">
+                        <div class="mb-4">
+                            <label class="form-label">عنوان النموذج <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-lg" id="formName"
+                                   value="${Utils.escapeHtml(formData.name)}" placeholder="أدخل عنوان النموذج">
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">وصف النموذج</label>
+                            <textarea class="form-control" id="formDesc" rows="3"
+                                      placeholder="أدخل وصف مختصر للنموذج...">${Utils.escapeHtml(formData.description)}</textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">التصنيف <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2">
+                                <select class="form-select" id="formCategory">
+                                    <option value="">اختر التصنيف</option>
+                                    ${categories.map(c => `<option value="${c.id}" ${formData.categoryId == c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                                </select>
+                                ${user.role === 'Admin' ? `
+                                <button class="btn btn-outline-primary btn-sm" onclick="addCategory()" style="white-space:nowrap;">
+                                    <i class="bi bi-plus"></i> تصنيف جديد
+                                </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">اختيار الأيقونة</label>
+                            <div class="icon-picker">
+                                ${iconKeys.map(key => `
+                                    <div class="icon-picker-item ${formData.icon === key ? 'selected' : ''}"
+                                         onclick="selectIcon('${key}', this)">
+                                        ${Utils.getFormIcon(key, 20)}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                        ${user.role === 'Admin' ? `
+                            <div class="mb-4 p-3" style="background:var(--sa-50);border:1px solid var(--sa-200);border-radius:12px;">
+                                <div class="form-check" style="margin:0;">
+                                    <input type="checkbox" class="form-check-input" id="pinReady" ${formData.pinAsReady ? 'checked' : ''}
+                                           onchange="togglePinReady(this.checked)">
+                                    <label class="form-check-label" for="pinReady">
+                                        <strong style="color:var(--sa-800);"><i class="bi bi-pin-angle" style="margin-left:4px;"></i> تثبيت كنموذج جاهز</strong>
+                                        <div style="font-size:12px;color:var(--gray-500);margin-top:2px;">سيكون متاح تلقائياً لجميع مستخدمين النظام بدون الحاجة لتحديد مستهدفين</div>
+                                    </label>
+                                </div>
+                            </div>
+                        ` : ''}
+                        <div id="targetsSection" style="${formData.pinAsReady ? 'display:none;' : ''}">
+                            <div class="mb-4">
+                                <label class="form-label">المستهدفين (أقسام)</label>
+                                ${departments.map(d => `
+                                    <div class="form-check mb-2">
+                                        <input type="checkbox" class="form-check-input dept-check" value="${d.id}"
+                                               id="dept_${d.id}" ${formData.departments.includes(d.id) ? 'checked' : ''}>
+                                        <label class="form-check-label" for="dept_${d.id}">${d.name}</label>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">المستهدفين (مستخدمين)</label>
+                                ${allUsers.map(u => `
+                                    <div class="form-check mb-2">
+                                        <input type="checkbox" class="form-check-input user-check" value="${u.id}"
+                                               id="user_${u.id}" ${formData.users.includes(u.id) ? 'checked' : ''}>
+                                        <label class="form-check-label" for="user_${u.id}">
+                                            ${u.fullName} <small class="text-muted">(${u.departmentName})</small>
+                                        </label>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <label class="form-label">تاريخ البداية</label>
+                                    <input type="date" class="form-control" id="startDate" value="${formData.startDate}">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">تاريخ النهاية</label>
+                                    <input type="date" class="form-control" id="endDate" value="${formData.endDate}">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =============================================
+        // STEP 2: QUESTIONS (Google Forms style)
+        // =============================================
+        function renderStep2() {
+            return formData.sections.map((section, si) => `
+                <div class="section-card">
+                    <div class="section-header">
+                        <input type="text" class="section-title-input" value="${Utils.escapeHtml(section.title)}"
+                               placeholder="عنوان القسم" data-si="${si}">
+                        ${formData.sections.length > 1 ? `
+                            <button class="btn btn-sm" style="color:#dc3545;opacity:.6;" onclick="removeSection(${si})" title="حذف القسم">
+                                <i class="bi bi-trash" style="font-size:18px;"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                    <div class="section-body">
+                        ${section.questions.map((q, qi) => renderQuestion(q, si, qi)).join('')}
+
+                        <div class="add-q-btn" onclick="addQuestion(${si})">
+                            <i class="bi bi-plus-circle" style="font-size:18px;"></i>
+                            إضافة سؤال
+                        </div>
+                    </div>
+                </div>
+            `).join('') + `
+                <div class="add-q-btn" onclick="addSection()" style="border-style:dashed;margin-top:8px;">
+                    <i class="bi bi-plus-lg"></i> إضافة قسم جديد
+                </div>
+            `;
+        }
+
+        function renderQuestion(q, si, qi) {
+            const typeOpts = QUESTION_TYPES.map(t =>
+                `<option value="${t.value}" ${q.type === t.value ? 'selected' : ''}>${t.label}</option>`
+            ).join('');
+            const hasOptions = ['multiple_choice', 'checkboxes', 'dropdown'].includes(q.type);
+            const optionIcon = q.type === 'multiple_choice' ? '○' : q.type === 'checkboxes' ? '☐' : '▾';
+
+            return `
+            <div class="q-card">
+                <div class="q-top">
+                    <div class="q-num">${qi + 1}</div>
+                    <input type="text" class="q-text-input" placeholder="نص السؤال"
+                           value="${Utils.escapeHtml(q.text)}" data-si="${si}" data-qi="${qi}" data-field="text">
+                    <select class="q-type-select" data-si="${si}" data-qi="${qi}" data-field="type">
+                        ${typeOpts}
+                    </select>
+                </div>
+
+                ${hasOptions ? `
+                <div class="q-options">
+                    ${(q.options || []).map((opt, oi) => `
+                        <div class="q-option-row">
+                            <span class="q-option-icon">${optionIcon}</span>
+                            <input type="text" class="q-option-input" value="${Utils.escapeHtml(opt)}"
+                                   data-si="${si}" data-qi="${qi}" data-oi="${oi}" data-field="option">
+                            <button class="q-option-remove" onclick="removeOption(${si},${qi},${oi})">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                    `).join('')}
+                    <button class="q-add-option" onclick="addOption(${si},${qi})">
+                        <i class="bi bi-plus"></i> إضافة خيار
+                    </button>
+                </div>
+                ` : ''}
+
+                ${q.type === 'rating' ? `
+                <div class="q-options">
+                    <label style="font-size:12px;color:#6c757d;font-weight:600;">عدد النجوم:</label>
+                    <input type="number" class="form-control form-control-sm" style="width:80px;display:inline-block;margin-right:8px;"
+                           min="3" max="10" value="${q.maxRating || 5}"
+                           data-si="${si}" data-qi="${qi}" data-field="maxRating">
+                </div>
+                ` : ''}
+
+                ${(q.type === 'table') ? `
+                <div class="q-options">
+                    <label style="font-size:12px;color:#6c757d;font-weight:600;">صفوف الجدول:</label>
+                    ${(q.tableRows || ['صف 1','صف 2']).map((r,ri)=>`<div class="q-option-row"><input type="text" class="q-option-input" value="${Utils.escapeHtml(r)}" data-si="${si}" data-qi="${qi}" data-field="tableRow" data-ri="${ri}" placeholder="صف ${ri+1}"></div>`).join('')}
+                    <button class="q-add-option" onclick="addTableRow(${si},${qi})"><i class="bi bi-plus"></i> إضافة صف</button>
+                    <label style="font-size:12px;color:#6c757d;font-weight:600;margin-top:12px;display:block;">أعمدة الجدول:</label>
+                    ${(q.tableCols || ['عمود 1','عمود 2']).map((c,ci)=>`<div class="q-option-row"><input type="text" class="q-option-input" value="${Utils.escapeHtml(c)}" data-si="${si}" data-qi="${qi}" data-field="tableCol" data-ci="${ci}" placeholder="عمود ${ci+1}"></div>`).join('')}
+                    <button class="q-add-option" onclick="addTableCol(${si},${qi})"><i class="bi bi-plus"></i> إضافة عمود</button>
+                </div>
+                ` : ''}
+
+                ${(q.type === 'multiple_choice_grid' || q.type === 'checkbox_grid') ? `
+                <div class="q-options">
+                    <label style="font-size:12px;color:#6c757d;font-weight:600;">صفوف الشبكة:</label>
+                    ${(q.gridRows || ['صف 1','صف 2']).map((r,ri)=>`<div class="q-option-row"><input type="text" class="q-option-input" value="${Utils.escapeHtml(r)}" data-si="${si}" data-qi="${qi}" data-field="gridRow" data-ri="${ri}"></div>`).join('')}
+                    <button class="q-add-option" onclick="addGridRow(${si},${qi})"><i class="bi bi-plus"></i> إضافة صف</button>
+                    <label style="font-size:12px;color:#6c757d;font-weight:600;margin-top:12px;display:block;">أعمدة الشبكة:</label>
+                    ${(q.gridCols || ['نعم','لا']).map((c,ci)=>`<div class="q-option-row"><input type="text" class="q-option-input" value="${Utils.escapeHtml(c)}" data-si="${si}" data-qi="${qi}" data-field="gridCol" data-ci="${ci}"></div>`).join('')}
+                    <button class="q-add-option" onclick="addGridCol(${si},${qi})"><i class="bi bi-plus"></i> إضافة عمود</button>
+                </div>
+                ` : ''}
+
+                <div class="q-footer">
+                    <div class="form-check form-switch" style="margin:0;">
+                        <input type="checkbox" class="form-check-input" id="req_${si}_${qi}"
+                               ${q.required ? 'checked' : ''} data-si="${si}" data-qi="${qi}" data-field="required">
+                        <label class="form-check-label" for="req_${si}_${qi}" style="font-size:13px;font-weight:600;">مطلوب</label>
+                    </div>
+                    <button class="q-delete-btn" onclick="removeQuestion(${si},${qi})">
+                        <i class="bi bi-trash"></i> حذف
+                    </button>
+                </div>
+            </div>`;
+        }
+
+        // =============================================
+        // STEP 3: PREVIEW
+        // =============================================
+        function renderStep3() {
+            const totalQ = formData.sections.reduce((s, sec) => s + sec.questions.length, 0);
+            const deptNames = formData.departments.map(id => { const d = Utils.getDeptById(id); return d ? d.name : ''; }).filter(Boolean);
+            const userNames = formData.users.map(id => { const u = Utils.getUserById(id); return u ? u.fullName : ''; }).filter(Boolean);
+
+            let questionsPreview = '';
+            formData.sections.forEach(sec => {
+                questionsPreview += `<h6 style="font-weight:700;margin:20px 0 12px;color:var(--sa-600, #1B8354);">${Utils.escapeHtml(sec.title)}</h6>`;
+                sec.questions.forEach((q, qi) => {
+                    let fieldPreview = '';
+                    if (q.type === 'short_answer') fieldPreview = '<input type="text" class="form-control form-control-sm" placeholder="أدخل إجابتك" disabled style="max-width:400px;">';
+                    else if (q.type === 'paragraph') fieldPreview = '<textarea class="form-control form-control-sm" rows="2" placeholder="أدخل إجابتك" disabled style="max-width:100%;"></textarea>';
+                    else if (q.type === 'multiple_choice') fieldPreview = (q.options || []).map(o => `<div class="form-check"><input type="radio" class="form-check-input" disabled><label class="form-check-label" style="font-size:13px;">${Utils.escapeHtml(o)}</label></div>`).join('') || '<span class="text-muted">لا خيارات</span>';
+                    else if (q.type === 'checkboxes') fieldPreview = (q.options || []).map(o => `<div class="form-check"><input type="checkbox" class="form-check-input" disabled><label class="form-check-label" style="font-size:13px;">${Utils.escapeHtml(o)}</label></div>`).join('') || '<span class="text-muted">لا خيارات</span>';
+                    else if (q.type === 'dropdown') fieldPreview = '<select class="form-select form-select-sm" disabled style="max-width:300px;"><option>اختر...</option>' + (q.options || []).map(o => `<option>${Utils.escapeHtml(o)}</option>`).join('') + '<option>أخرى</option></select>';
+                    else if (q.type === 'date_only') fieldPreview = '<input type="date" class="form-control form-control-sm" disabled style="max-width:200px;">';
+                    else if (q.type === 'date_time') fieldPreview = '<input type="datetime-local" class="form-control form-control-sm" disabled style="max-width:220px;">';
+                    else if (q.type === 'file_upload') fieldPreview = '<input type="file" class="form-control form-control-sm" disabled><small class="text-muted">PDF، Word، صور</small>';
+                    else if (q.type === 'table') {
+                        const tr = q.tableRows || ['صف 1','صف 2'], tc = q.tableCols || ['عمود 1','عمود 2'];
+                        fieldPreview = '<table class="table table-bordered table-sm" style="font-size:12px;"><thead><tr><th></th>'+tc.map(c=>'<th>'+Utils.escapeHtml(c)+'</th>').join('')+'</tr></thead><tbody>'+tr.map(r=>'<tr><td>'+Utils.escapeHtml(r)+'</td>'+tc.map(()=>'<td><input class="form-control form-control-sm" disabled style="width:60px;"></td>').join('')+'</tr>').join('')+'</tbody></table>';
+                    }
+                    else if (q.type === 'multiple_choice_grid' || q.type === 'checkbox_grid') {
+                        const gr = q.gridRows || ['صف 1','صف 2'], gc = q.gridCols || ['نعم','لا'];
+                        const cellType = q.type === 'multiple_choice_grid' ? 'radio' : 'checkbox';
+                        fieldPreview = '<table class="table table-bordered table-sm" style="font-size:12px;"><thead><tr><th></th>'+gc.map(c=>'<th style="text-align:center;">'+Utils.escapeHtml(c)+'</th>').join('')+'</tr></thead><tbody>'+gr.map(r=>'<tr><td>'+Utils.escapeHtml(r)+'</td>'+gc.map(()=>'<td style="text-align:center;"><input type="'+cellType+'" disabled></td>').join('')+'</tr>').join('')+'</tbody></table>';
+                    }
+                    else if (q.type === 'rating') {
+                        const stars = (q.maxRating || 5);
+                        fieldPreview = `<div style="display:flex;gap:4px;direction:ltr;">${Array.from({length:stars},(_,i)=>`<i class="bi bi-star" style="font-size:20px;color:var(--gray-300);"></i>`).join('')}</div><small class="text-muted">${stars} نجوم</small>`;
+                    }
+                    else fieldPreview = '<input type="text" class="form-control form-control-sm" disabled style="max-width:400px;">';
+                    questionsPreview += `
+                    <div class="preview-card" style="border:1px solid var(--gray-200);border-radius:12px;padding:16px;margin-bottom:12px;background:#fff;">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="preview-q-num">${qi + 1}</span>
+                            <span style="font-weight:600;">${Utils.escapeHtml(q.text) || '<span class="text-muted">سؤال بدون نص</span>'}
+                                ${q.required ? '<span class="text-danger">*</span>' : ''}
+                            </span>
+                        </div>
+                        <div style="padding-right:38px;">${fieldPreview}</div>
+                    </div>`;
+                });
+            });
+
+            return `
+                <div class="section-card">
+                    <div class="section-body" style="padding-top:24px;">
+                        <div class="text-center mb-4">
+                            <div style="width:64px;height:64px;border-radius:50%;background:var(--sa-600, #1B8354);color:#fff;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;">
+                                ${Utils.getFormIcon(formData.icon, 28)}
+                            </div>
+                            <h4 style="font-weight:700;color:var(--gold-600, #DBA102);">${Utils.escapeHtml(formData.name)}</h4>
+                            <p style="color:#6c757d;font-size:14px;">${Utils.escapeHtml(formData.description || 'بدون وصف')}</p>
+                        </div>
+
+                        ${formData.pinAsReady ? `
+                            <div style="background:var(--sa-50);border:1px solid var(--sa-200);border-radius:12px;padding:16px;margin-bottom:16px;text-align:center;">
+                                <i class="bi bi-pin-angle-fill" style="font-size:24px;color:var(--sa-700);display:block;margin-bottom:6px;"></i>
+                                <div style="font-weight:700;color:var(--sa-800);font-size:15px;">نموذج جاهز — متاح لجميع المستخدمين</div>
+                                <div style="font-size:12px;color:var(--gray-500);margin-top:4px;">${totalQ} سؤال</div>
+                            </div>
+                        ` : `
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4">
+                                    <div style="background:#f5f5f5;border-radius:10px;padding:14px;text-align:center;">
+                                        <div style="font-size:24px;font-weight:800;color:var(--sa-600, #1B8354);">${totalQ}</div>
+                                        <div style="font-size:12px;color:#6c757d;">سؤال</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div style="background:#f5f5f5;border-radius:10px;padding:14px;text-align:center;">
+                                        <div style="font-size:24px;font-weight:800;color:var(--gold-600, #DBA102);">${deptNames.length}</div>
+                                        <div style="font-size:12px;color:#6c757d;">أقسام مستهدفة</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div style="background:#f5f5f5;border-radius:10px;padding:14px;text-align:center;">
+                                        <div style="font-size:24px;font-weight:800;color:var(--info-600, #1570EF);">${userNames.length}</div>
+                                        <div style="font-size:12px;color:#6c757d;">مستخدمين مستهدفين</div>
+                                    </div>
+                                </div>
+                            </div>
+                            ${deptNames.length ? `<div class="mb-3"><strong>الأقسام:</strong> ${deptNames.join('، ')}</div>` : ''}
+                            ${userNames.length ? `<div class="mb-3"><strong>المستخدمين:</strong> ${userNames.join('، ')}</div>` : ''}
+                            ${formData.startDate ? `<div class="mb-3"><strong>الفترة:</strong> ${Utils.formatDate(formData.startDate)} - ${Utils.formatDate(formData.endDate)}</div>` : ''}
+                        `}
+                    </div>
+                </div>
+
+                ${questionsPreview || '<div class="text-center text-muted py-4">لا توجد أسئلة - ارجع للخطوة الثانية لإضافة الأسئلة</div>'}
+            `;
+        }
+
+        // =============================================
+        // NAVIGATION
+        // =============================================
+        function nextStep() {
+            saveCurrentStep();
+            if (currentStep === 1) {
+                if (!formData.name) { Toast.error('عنوان النموذج مطلوب'); return; }
+                if (!formData.categoryId) { Toast.error('التصنيف مطلوب'); return; }
+                if (formData.endDate && formData.startDate && formData.endDate < formData.startDate) {
+                    Toast.error('تاريخ النهاية يجب أن يكون بعد تاريخ البداية'); return;
+                }
+            }
+            if (currentStep === 2) {
+                const totalQ = formData.sections.reduce((s, sec) => s + sec.questions.length, 0);
+                if (totalQ === 0) { Toast.error('أضف سؤال واحد على الأقل قبل المتابعة'); return; }
+                const emptyRequired = formData.sections.some(sec => sec.questions.some(q => q.required && !(q.text || '').trim()));
+                if (emptyRequired) { Toast.error('الأسئلة المطلوبة يجب أن تحتوي على نص — أضف نصاً لكل سؤال مُعلّم كمطلوب'); return; }
+            }
+            if (currentStep < 3) { currentStep++; render(); window.scrollTo(0, 0); }
+        }
+
+        function prevStep() {
+            saveCurrentStep();
+            if (currentStep > 1) { currentStep--; render(); window.scrollTo(0, 0); }
+        }
+
+        function goToStep(step) {
+            if (step < currentStep) {
+                saveCurrentStep();
+                currentStep = step;
+                render(); window.scrollTo(0, 0);
+            }
+        }
+
+        function togglePinReady(checked) {
+            formData.pinAsReady = checked;
+            const sec = document.getElementById('targetsSection');
+            if (sec) sec.style.display = checked ? 'none' : '';
+        }
+
+        function saveCurrentStep() {
+            if (currentStep === 1) {
+                const nameEl = document.getElementById('formName');
+                if (nameEl) formData.name = nameEl.value.trim();
+                const descEl = document.getElementById('formDesc');
+                if (descEl) formData.description = descEl.value.trim();
+                const catSel = document.getElementById('formCategory');
+                if (catSel) {
+                    formData.categoryId = catSel.value ? parseInt(catSel.value) : null;
+                    formData.category = catSel.options[catSel.selectedIndex]?.text || '';
+                }
+                formData.departments = [...document.querySelectorAll('.dept-check:checked')].map(c => parseInt(c.value));
+                formData.users = [...document.querySelectorAll('.user-check:checked')].map(c => parseInt(c.value));
+                const startEl = document.getElementById('startDate');
+                if (startEl) formData.startDate = startEl.value;
+                const endEl = document.getElementById('endDate');
+                if (endEl) formData.endDate = endEl.value;
+                const pinEl = document.getElementById('pinReady');
+                if (pinEl) formData.pinAsReady = pinEl.checked;
+            }
+        }
+
+        // =============================================
+        // EVENT DELEGATION
+        // =============================================
+        function attachEvents() {
+            document.addEventListener('change', function(e) {
+                const el = e.target;
+                const si = el.dataset?.si; const qi = el.dataset?.qi;
+                if (si === undefined) return;
+
+                if (el.dataset.field === 'text') {
+                    formData.sections[si].questions[qi].text = el.value;
+                }
+                if (el.dataset.field === 'type') {
+                    formData.sections[si].questions[qi].type = el.value;
+                    if (['multiple_choice', 'checkboxes', 'dropdown'].includes(el.value) &&
+                        !formData.sections[si].questions[qi].options.length) {
+                        formData.sections[si].questions[qi].options = ['خيار 1', 'خيار 2'];
+                    }
+                    if (el.value === 'table' && !formData.sections[si].questions[qi].tableRows) {
+                        formData.sections[si].questions[qi].tableRows = ['صف 1', 'صف 2'];
+                        formData.sections[si].questions[qi].tableCols = ['عمود 1', 'عمود 2'];
+                    }
+                    if ((el.value === 'multiple_choice_grid' || el.value === 'checkbox_grid') && !formData.sections[si].questions[qi].gridRows) {
+                        formData.sections[si].questions[qi].gridRows = ['صف 1', 'صف 2'];
+                        formData.sections[si].questions[qi].gridCols = ['نعم', 'لا'];
+                    }
+                    render();
+                }
+                if (el.dataset.field === 'required') {
+                    formData.sections[si].questions[qi].required = el.checked;
+                }
+                if (el.dataset.field === 'maxRating') {
+                    formData.sections[si].questions[qi].maxRating = parseInt(el.value) || 5;
+                }
+                if (el.dataset.field === 'option') {
+                    formData.sections[si].questions[qi].options[el.dataset.oi] = el.value;
+                }
+                if (el.dataset.field === 'tableRow') {
+                    const ri = parseInt(el.dataset.ri);
+                    if (!formData.sections[si].questions[qi].tableRows) formData.sections[si].questions[qi].tableRows = [];
+                    formData.sections[si].questions[qi].tableRows[ri] = el.value;
+                }
+                if (el.dataset.field === 'tableCol') {
+                    const ci = parseInt(el.dataset.ci);
+                    if (!formData.sections[si].questions[qi].tableCols) formData.sections[si].questions[qi].tableCols = [];
+                    formData.sections[si].questions[qi].tableCols[ci] = el.value;
+                }
+                if (el.dataset.field === 'gridRow') {
+                    const ri = parseInt(el.dataset.ri);
+                    if (!formData.sections[si].questions[qi].gridRows) formData.sections[si].questions[qi].gridRows = [];
+                    formData.sections[si].questions[qi].gridRows[ri] = el.value;
+                }
+                if (el.dataset.field === 'gridCol') {
+                    const ci = parseInt(el.dataset.ci);
+                    if (!formData.sections[si].questions[qi].gridCols) formData.sections[si].questions[qi].gridCols = [];
+                    formData.sections[si].questions[qi].gridCols[ci] = el.value;
+                }
+                if (el.classList.contains('section-title-input')) {
+                    formData.sections[si].title = el.value;
+                }
+            });
+        }
+
+        // =============================================
+        // SECTION / QUESTION ACTIONS
+        // =============================================
+        function addSection() {
+            formData.sections.push({ id: Date.now(), title: 'قسم جديد', questions: [] });
+            render();
+        }
+        function removeSection(si) {
+            formData.sections.splice(si, 1);
+            render();
+        }
+        function addQuestion(si) {
+            formData.sections[si].questions.push({
+                id: Date.now(), text: '', type: 'short_answer',
+                required: true, options: [], maxRating: 5
+            });
+            render();
+        }
+        function removeQuestion(si, qi) {
+            formData.sections[si].questions.splice(qi, 1);
+            render();
+        }
+        function addOption(si, qi) {
+            const opts = formData.sections[si].questions[qi].options;
+            opts.push('خيار ' + (opts.length + 1));
+            render();
+        }
+        function removeOption(si, qi, oi) {
+            formData.sections[si].questions[qi].options.splice(oi, 1);
+            render();
+        }
+        function addTableRow(si, qi) {
+            const q = formData.sections[si].questions[qi];
+            if (!q.tableRows) q.tableRows = ['صف 1', 'صف 2'];
+            q.tableRows.push('صف ' + (q.tableRows.length + 1));
+            render();
+        }
+        function addTableCol(si, qi) {
+            const q = formData.sections[si].questions[qi];
+            if (!q.tableCols) q.tableCols = ['عمود 1', 'عمود 2'];
+            q.tableCols.push('عمود ' + (q.tableCols.length + 1));
+            render();
+        }
+        function addGridRow(si, qi) {
+            const q = formData.sections[si].questions[qi];
+            if (!q.gridRows) q.gridRows = ['صف 1', 'صف 2'];
+            q.gridRows.push('صف ' + (q.gridRows.length + 1));
+            render();
+        }
+        function addGridCol(si, qi) {
+            const q = formData.sections[si].questions[qi];
+            if (!q.gridCols) q.gridCols = ['نعم', 'لا'];
+            q.gridCols.push('خيار ' + (q.gridCols.length + 1));
+            render();
+        }
+        function selectIcon(key, el) {
+            formData.icon = key;
+            document.querySelectorAll('.icon-picker-item').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+        function addCategory() {
+            if (user.role !== 'Admin') { Toast.error('لا يسمح إلا لمدير النظام بإضافة تصنيفات جديدة'); return; }
+            const name = prompt('اسم التصنيف الجديد:');
+            if (!name) return;
+            const cats = DataManager.getCategories();
+            cats.push({ id: Date.now(), name: name.trim() });
+            DataManager.setCategories(cats);
+            render();
+        }
+
+        // =============================================
+        // PUBLISH
+        // =============================================
+        function publishForm() {
+            saveCurrentStep();
+            const totalQ = formData.sections.reduce((s, sec) => s + sec.questions.length, 0);
+            if (totalQ === 0) { Toast.error('أضف سؤال واحد على الأقل'); return; }
+            if (!formData.pinAsReady && !formData.departments.length && !formData.users.length) { Toast.error('حدد مستهدفين للنموذج (ارجع للخطوة الأولى)'); return; }
+
+            const now = new Date().toISOString();
+            const formId = 'f_' + DataManager.generateId();
+
+            const forms = DataManager.getForms();
+            forms.push({
+                id: formId, ...formData,
+                type: formData.pinAsReady ? 'ready_made' : 'published',
+                createdBy: user.fullName, createdByDepartment: user.departmentName,
+                createdAt: now
+            });
+            DataManager.setForms(forms);
+
+            if (formData.pinAsReady) {
+                Toast.success('تم تثبيت النموذج كنموذج جاهز — متاح الآن لجميع المستخدمين');
+                setTimeout(() => window.location.href = '/pages/forms.html', 1200);
+            } else if (user.role === 'Employee') {
+                sendForApproval(formId, now);
+                Toast.success('تم إرسال النموذج للاعتماد');
+                setTimeout(() => window.location.href = '/pages/outbox.html', 1200);
+            } else {
+                publishDirectly(formId, now);
+                Toast.success('تم نشر النموذج بنجاح!');
+                setTimeout(() => window.location.href = '/pages/outbox.html', 1200);
+            }
+        }
+
+        function sendForApproval(formId, now) {
+            const allUsers = DataManager.getUsers();
+            const empDept = user.departmentId != null ? user.departmentId : user.departmentName;
+            const managers = allUsers.filter(u =>
+                (u.role === 'Manager' || u.role === 'UnitManager') &&
+                (u.departmentId == empDept || u.departmentName === user.departmentName)
+            );
+            // #region agent log
+            fetch('http://127.0.0.1:7246/ingest/3fa2bce7-0cb4-47d9-a4a5-06ce5f8484d3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'form-builder.html:sendForApproval',message:'approval send debug',data:{empDept,userDept:user.departmentName,managersFound:managers.length,managerIds:managers.map(m=>m.id)},hypothesisId:'H3',timestamp:Date.now()})}).catch(()=>{});
+            // #endregion
+            if (managers.length === 0) {
+                Toast.error('لا يوجد مدير وحدة تنظيمية في قسمك. يجب تعيين مدير وحدة تنظيمية لكل قسم قبل إرسال طلبات الاعتماد. تواصل مع مدير النظام.');
+                return;
+            }
+            managers.forEach(mgr => pushApprovalRequest(mgr, formId, now));
+            addSentFormForApproval(formId, now);
+        }
+        function pushApprovalRequest(mgr, formId, now) {
+            const received = DataManager.getReceivedForms();
+            const notifs = DataManager.getNotifications();
+            // #region agent log
+            fetch('http://127.0.0.1:7246/ingest/3fa2bce7-0cb4-47d9-a4a5-06ce5f8484d3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'form-builder.html:pushApprovalRequest',message:'push approval',data:{recipientId:mgr.id,formId},hypothesisId:'H4',timestamp:Date.now()})}).catch(()=>{});
+            // #endregion
+                received.push({
+                    id: DataManager.generateId(), formId, formName: formData.name, formIcon: formData.icon,
+                    senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName,
+                    recipientId: mgr.id, recipientName: mgr.fullName,
+                    category: 'approval_request', sentDate: now, status: 'طلب اعتماد', isRead: false, answers: []
+                });
+                notifs.push({
+                    id: 'n_' + DataManager.generateId(), formId, formName: formData.name,
+                    senderName: user.fullName, senderDepartment: user.departmentName,
+                    recipientId: mgr.id, date: now.split('T')[0], time: Utils.formatTime(now),
+                    isRead: false, type: 'approval_request', message: 'طلب اعتماد نموذج: ' + formData.name
+                });
+            DataManager.setReceivedForms(received);
+            DataManager.setNotifications(notifs);
+        }
+
+        function addSentFormForApproval(formId, now) {
+            const sent = DataManager.getSentForms();
+            sent.push({
+                id: DataManager.generateId(), formId, formName: formData.name, formIcon: formData.icon,
+                senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName,
+                sentTo: buildSentTo(), sentDate: now, startDate: formData.startDate, endDate: formData.endDate,
+                status: 'pending_approval', formStatus: 'طلب اعتماد'
+            });
+            DataManager.setSentForms(sent);
+        }
+
+        function publishDirectly(formId, now) {
+            const allUsers = DataManager.getUsers();
+            const received = DataManager.getReceivedForms();
+            const notifs = DataManager.getNotifications();
+            let targets = [];
+            formData.departments.forEach(deptId => {
+                allUsers.filter(u => u.departmentId === deptId && u.id !== user.id).forEach(u => {
+                    if (!targets.find(t => t.id === u.id)) targets.push(u);
+                });
+            });
+            formData.users.forEach(uid => {
+                const u = allUsers.find(x => x.id === uid);
+                if (u && !targets.find(t => t.id === u.id)) targets.push(u);
+            });
+            targets.forEach(t => {
+                received.push({
+                    id: DataManager.generateId(), formId, formName: formData.name, formIcon: formData.icon,
+                    senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName,
+                    recipientId: t.id, recipientName: t.fullName,
+                    category: 'fill_request', sentDate: now, status: 'طلب تعبئة', isRead: false, answers: []
+                });
+                notifs.push({
+                    id: 'n_' + DataManager.generateId(), formId, formName: formData.name,
+                    senderName: user.fullName, senderDepartment: user.departmentName,
+                    recipientId: t.id, date: now.split('T')[0], time: Utils.formatTime(now),
+                    isRead: false, type: 'fill_request', message: `لديك نموذج جديد مطلوب تعبئته: ${formData.name}`
+                });
+            });
+            DataManager.setReceivedForms(received);
+            DataManager.setNotifications(notifs);
+            const sent = DataManager.getSentForms();
+            sent.push({
+                id: DataManager.generateId(), formId, formName: formData.name, formIcon: formData.icon,
+                senderId: user.id, senderName: user.fullName, senderDepartment: user.departmentName,
+                sentTo: buildSentTo(), sentDate: now, startDate: formData.startDate, endDate: formData.endDate,
+                status: 'published', formStatus: 'قائم'
+            });
+            DataManager.setSentForms(sent);
+        }
+
+        function buildSentTo() {
+            const arr = [];
+            formData.departments.forEach(id => { const d = Utils.getDeptById(id); if (d) arr.push({ type: 'department', id, name: d.name }); });
+            formData.users.forEach(id => { const u = Utils.getUserById(id); if (u) arr.push({ type: 'user', id, name: u.fullName }); });
+            return arr;
+        }
+    </script>
+</body>
+</html>
